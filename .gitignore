@@ -8,3 +8,8 @@
 [Mm]emoryCaptures/
 .vs/
 .DS_Store
+
+# ไฟล์ที่ Unity / Visual Studio / macOS สร้างเอง (ไม่ต้องเก็บใน git)
+*.csproj
+*.sln
+**/.DS_Store
