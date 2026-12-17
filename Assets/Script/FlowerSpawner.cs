@@ -49,7 +49,33 @@ public class FlowerSpawner : MonoBehaviour
     public Sprite petalBitSprite;   // กลีบเล็กที่กระจายตอนเก็บ
     public TMP_FontAsset font;      // ตัวเลข +คะแนน
 
-    [Header("การเกิด")]
+    public enum Pattern { BreathWaves, Random }
+
+    [Header("รูปแบบดอกไม้")]
+    [Tooltip("BreathWaves = ดอกไม้มาเป็นรอบ เรียงเป็นเส้นโค้งขึ้น-ลงตามจังหวะหายใจ (ผ่อนคลาย)\nRandom = สุ่มทีละดอก (แบบเดิม)")]
+    public Pattern pattern = Pattern.BreathWaves;
+
+    [Header("คลื่นดอกไม้ตามลมหายใจ (BreathWaves)")]
+    [Tooltip("ช่วงหายใจออก (เป่า) = เส้นโค้งไต่ขึ้น (วินาที)")]
+    public float exhaleSeconds = 3f;
+    [Tooltip("ช่วงหายใจเข้า (หยุดเป่า) = เส้นโค้งลง (วินาที) รวมกับหายใจออก = ความยาว 1 รอบ")]
+    public float inhaleSeconds = 2f;
+    [Tooltip("พักระหว่างรอบ (วินาที)")]
+    public float restSeconds = 1.5f;
+    [Tooltip("จำนวนดอกไม้ต่อรอบ")]
+    public int flowersPerWave = 9;
+    [Tooltip("ความเร็วที่ดอกไม้ลอยเข้าหาผึ้ง (ช้า = ผ่อนคลาย)")]
+    public float waveSpeed = 2.4f;
+    [Tooltip("ดอกแรกของรอบอยู่ข้างหน้าผึ้งกี่วินาที (เวลาเตรียมตัวก่อนเริ่มหายใจออก)")]
+    public float leadSeconds = 1.2f;
+    [Tooltip("ตั้งความเร็วผึ้งให้ช้าลง เหมาะกับการผ่อนคลาย")]
+    public bool gentleBee = true;
+    public float beeRiseSpeed = 3.2f;
+    public float beeFallSpeed = 3.6f;
+    [Tooltip("โอกาสที่ดอกบนยอดโค้งเป็นโคลเวอร์ (คะแนนสูงสุด)")]
+    [Range(0f, 1f)] public float peakCloverChance = 0.35f;
+
+    [Header("การเกิด (Random)")]
     public float spawnInterval = 1.15f;
     public float moveSpeed = 3.6f;
     public float flowerSize = 1.3f;          // ขนาด (world unit)
@@ -69,8 +95,15 @@ public class FlowerSpawner : MonoBehaviour
 
     float timer, lastY, top, bottom, spawnX, killX;
     bool running;
+    Transform bee;
+    float beeRestY, waveHeight;
 
-    public void Begin() { running = true; timer = 0.3f; }
+    public bool IsWaves => pattern == Pattern.BreathWaves;
+    /// <summary>ดอกไม้ที่เลยผึ้งไปแล้ว (x น้อยกว่านี้) จะค่อยๆ หายไป = รอบนี้ไม่ทัน รอรอบถัดไป</summary>
+    public float MissX => bee != null ? bee.position.x - flowerSize * 0.9f : float.MinValue;
+    public float CurrentSpeed => IsWaves ? waveSpeed : moveSpeed;
+
+    public void Begin() { running = true; timer = IsWaves ? 0.4f : 0.3f; }
     public void Stop() { running = false; }
 
     void Start()
@@ -103,6 +136,28 @@ public class FlowerSpawner : MonoBehaviour
         lastY = cy;
         // ดอกไม้ต้องอยู่หน้าพื้นหลัง (Canvas พื้นหลัง sortingOrder 0)
         if (sortingOrder < 1) sortingOrder = 1;
+
+        // ---------- คลื่นตามลมหายใจ ----------
+        var player = FindObjectOfType<PlayerController>();
+        if (player != null)
+        {
+            bee = player.transform;
+            if (IsWaves && gentleBee) { player.riseSpeed = beeRiseSpeed; player.fallSpeed = beeFallSpeed; }
+            // ตำแหน่งที่ผึ้งพักอยู่ตอนไม่เป่า (ขอบล่างของจอ)
+            var col = player.GetComponent<Collider2D>();
+            float halfH = col != null ? col.bounds.extents.y : flowerSize * 0.5f;
+            beeRestY = cy - half + halfH + player.bottomMargin;
+            // ความสูงของโค้ง: ไม่เกินจอ และไม่ชันเกินกว่าที่ผึ้งขึ้น/ลงทัน (smoothstep ชันสุด 1.5 เท่าของค่าเฉลี่ย)
+            float room = (cy + half - edgeMargin) - beeRestY;
+            float byRise = 0.8f * player.riseSpeed * exhaleSeconds / 1.5f;
+            float byFall = 0.8f * player.fallSpeed * inhaleSeconds / 1.5f;
+            waveHeight = Mathf.Max(1f, Mathf.Min(room, byRise, byFall));
+        }
+        else
+        {
+            beeRestY = bottom;
+            waveHeight = (top - bottom) * 0.6f;
+        }
     }
 
     void Update()
@@ -110,9 +165,69 @@ public class FlowerSpawner : MonoBehaviour
         if (!running) return;
         timer -= Time.deltaTime;
         if (timer > 0f) return;
-        timer = spawnInterval * Random.Range(0.85f, 1.15f);
-        Spawn();
+        if (IsWaves)
+        {
+            timer = exhaleSeconds + inhaleSeconds + restSeconds;
+            SpawnWave();
+        }
+        else
+        {
+            timer = spawnInterval * Random.Range(0.85f, 1.15f);
+            Spawn();
+        }
     }
+
+    // ---------------------------------------------------------------
+    // 1 รอบ = เส้นโค้งดอกไม้: ไต่ขึ้นนุ่มๆ ตลอดช่วงหายใจออก แล้วค่อยๆ ลงตลอดช่วงหายใจเข้า
+    // ดอกไม้ลอยเข้าหาผึ้งด้วยความเร็วคงที่ => ผึ้งที่เป่า/หยุดตามจังหวะจะเก็บได้ครบทั้งเส้น
+    // ดอกที่เลยผึ้งไปแล้วจะค่อยๆ จางหาย (รอบนี้ไม่ทันก็รอรอบถัดไป)
+    // ---------------------------------------------------------------
+    void SpawnWave()
+    {
+        float beeX = bee != null ? bee.position.x : spawnX - 12f;
+        float total = exhaleSeconds + inhaleSeconds;
+        float length = waveSpeed * total;
+        float x0 = beeX + waveSpeed * leadSeconds;
+        int n = Mathf.Max(3, flowersPerWave);
+        float peakU = exhaleSeconds / total;
+        int peakIndex = Mathf.RoundToInt(peakU * (n - 1));
+        bool cloverOnPeak = types.Length >= 3 && Random.value < peakCloverChance;
+
+        for (int i = 0; i < n; i++)
+        {
+            float u = i / (float)(n - 1);
+            var pos = new Vector2(x0 + u * length, beeRestY + waveHeight * Profile(u, peakU));
+            float h01 = (pos.y - beeRestY) / waveHeight;
+
+            // ชนิดดอก: ยอดโค้ง = โคลเวอร์ (บางรอบ), ช่วงสูง = เหลือง, ที่เหลือ = ชมพู
+            var type = types[0];
+            if (i == peakIndex && cloverOnPeak) type = types[2];
+            else if (types.Length >= 2 && h01 > 0.6f) type = types[1];
+
+            var go = new GameObject("Flower_" + type.id);
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            go.AddComponent<FlowerPickup>().Init(this, type, i * 0.06f);
+
+            // จุดเล็กๆ ระหว่างดอก ให้เห็นเส้นทางการหายใจ
+            if (i > 0)
+                for (int k = 1; k <= 2; k++)
+                {
+                    float uu = (i - 1 + k / 3f) / (n - 1);
+                    var p = new Vector2(x0 + uu * length, beeRestY + waveHeight * Profile(uu, peakU));
+                    WaveDot.Create(this, p, i * 0.06f);
+                }
+        }
+    }
+
+    /// <summary>รูปโค้ง 0..1: ขึ้นแบบ smoothstep ช่วงหายใจออก แล้วลงแบบ smoothstep ช่วงหายใจเข้า</summary>
+    static float Profile(float u, float peakU)
+    {
+        if (u <= peakU) return Smooth(u / Mathf.Max(0.01f, peakU));
+        return 1f - Smooth((u - peakU) / Mathf.Max(0.01f, 1f - peakU));
+    }
+
+    static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
 
     void Spawn()
     {
