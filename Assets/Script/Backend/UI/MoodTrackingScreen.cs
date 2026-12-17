@@ -126,9 +126,32 @@ public class MoodTrackingScreen : MonoBehaviour
         });
     }
 
+    // ---------------- จำกัด 1 ครั้ง / 5 นาที ----------------
+    float nextTick;
+    bool coolingShown;
+
+    void Update()
+    {
+        if (Time.unscaledTime < nextTick) return;
+        nextTick = Time.unscaledTime + 0.5f;
+        int left = GameDataRecorder.MoodCooldownLeft();
+        SetMoodButtonsInteractable(left <= 0 && !saving);
+        if (left > 0) { if (!saving) SetStatus(GameDataRecorder.MoodCooldownText(left)); coolingShown = true; }
+        else if (coolingShown) { coolingShown = false; SetStatus("เลือกอารมณ์ของคุณตอนนี้ได้เลย"); }
+    }
+
+    void SetMoodButtonsInteractable(bool on)
+    {
+        if (moodButtons == null) return;
+        foreach (var mb in moodButtons)
+            if (mb.button != null && mb.button.interactable != on) mb.button.interactable = on;
+    }
+
     public void SelectMood(string mood)
     {
         if (saving) return;
+        int wait = GameDataRecorder.MoodCooldownLeft();
+        if (wait > 0) { SetStatus(GameDataRecorder.MoodCooldownText(wait)); return; }
         saving = true;
         BreezAudio.Play("mood_select");
         HighlightMood(mood);
@@ -139,8 +162,9 @@ public class MoodTrackingScreen : MonoBehaviour
             saving = false;
             if (this == null) return;
             SetStatus(ok
-                ? "บันทึกอารมณ์แล้ว"
+                ? "บันทึกอารมณ์แล้ว · บันทึกครั้งถัดไปได้ในอีก 5 นาที"
                 : "บันทึกแบบออฟไลน์ จะส่งเมื่อออนไลน์");
+            nextTick = Time.unscaledTime + 3f;   // ให้เห็นข้อความ "บันทึกแล้ว" สักครู่ก่อนเริ่มนับถอยหลัง
             Refresh();
         });
     }

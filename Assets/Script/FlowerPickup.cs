@@ -12,13 +12,15 @@ public class FlowerPickup : MonoBehaviour
     float phase, baseY, born;
     bool collected;
 
-    public void Init(FlowerSpawner spawner, FlowerSpawner.FlowerType t)
+    bool missed;
+
+    public void Init(FlowerSpawner spawner, FlowerSpawner.FlowerType t, float delay = 0f)
     {
         owner = spawner;
         type = t;
         phase = Random.Range(0f, Mathf.PI * 2f);
         baseY = transform.position.y;
-        born = Time.time;
+        born = Time.time + delay;
         float size = spawner.flowerSize;
 
         visual = new GameObject("Visual").transform;
@@ -80,18 +82,38 @@ public class FlowerPickup : MonoBehaviour
     {
         if (collected) return;
         var p = transform.position;
-        p.x -= owner.moveSpeed * Time.deltaTime;
+        p.x -= owner.CurrentSpeed * Time.deltaTime;
         float t = Time.time;
-        p.y = baseY + Mathf.Sin(t * 2.2f + phase) * 0.12f;            // ลอยขึ้นลงเบาๆ
+        p.y = baseY + Mathf.Sin(t * 2.2f + phase) * (owner.IsWaves ? 0.05f : 0.12f);   // ลอยขึ้นลงเบาๆ
         transform.position = p;
 
         float age = t - born;
-        float pop = age < 0.35f ? EaseOutBack(age / 0.35f) : 1f;          // เกิดแบบเด้ง
+        float pop = age < 0f ? 0f : age < 0.35f ? EaseOutBack(age / 0.35f) : 1f;   // เกิดแบบเด้ง (ไล่ทีละดอก)
         float pulse = 1f + Mathf.Sin(t * 4f + phase) * 0.05f;            // เต้นเบาๆ
         visual.localScale = Vector3.one * pop * pulse;
         petals.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 1.6f + phase) * 14f + t * 25f);   // หมุนช้าๆ + โยก
 
         if (p.x < owner.KillX) Destroy(gameObject);
+        else if (owner.IsWaves && p.x < owner.MissX) { collected = true; StartCoroutine(MissFx()); }   // เลยผึ้งไปแล้ว
+    }
+
+    // รอบนี้ไม่ทัน: ค่อยๆ จางและหดหายไป ไม่มีเสียง/โทษ
+    IEnumerator MissFx()
+    {
+        GetComponent<Collider2D>().enabled = false;
+        float d = 0.5f, t = 0f;
+        Vector3 s0 = visual.localScale;
+        while (t < d)
+        {
+            t += Time.deltaTime;
+            float k = t / d;
+            transform.position += Vector3.left * owner.CurrentSpeed * Time.deltaTime;
+            visual.localScale = s0 * (1f - 0.4f * k);
+            float a = 1f - k;
+            SetAlpha(petalsSr, a); SetAlpha(centerSr, a); if (glowSr != null) SetAlpha(glowSr, a * 0.28f);
+            yield return null;
+        }
+        Destroy(gameObject);
     }
 
     static float EaseOutBack(float x)
@@ -166,6 +188,49 @@ public class FlowerPickup : MonoBehaviour
         tmp.color = Color.Lerp(type.color, new Color32(0x6E, 0x5F, 0x58, 255), 0.55f);   // ไม่มีเส้นขอบ
         tmp.sortingOrder = owner.sortingOrder + 3;
         go.AddComponent<FloatingText>();
+    }
+}
+
+// จุดเล็กๆ แสดงเส้นทางโค้งของการหายใจ ลอยไปพร้อมดอกไม้ แล้วจางหายเมื่อเลยผึ้ง
+public class WaveDot : MonoBehaviour
+{
+    FlowerSpawner owner; SpriteRenderer sr; float born, fade = -1f;
+    const float Alpha = 0.45f;
+
+    public static void Create(FlowerSpawner owner, Vector2 pos, float delay)
+    {
+        var sprite = owner.centerSprite != null ? owner.centerSprite : owner.petalBitSprite;
+        if (sprite == null) return;
+        var go = new GameObject("WaveDot");
+        go.transform.SetParent(owner.transform, false);
+        go.transform.position = pos;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = new Color(1f, 1f, 1f, 0f);
+        sr.sortingOrder = owner.sortingOrder - 1;
+        float w = sprite.bounds.size.x;
+        if (w > 0f) go.transform.localScale = Vector3.one * (owner.flowerSize * 0.14f / w);
+        var d = go.AddComponent<WaveDot>();
+        d.owner = owner; d.sr = sr; d.born = Time.time + delay;
+    }
+
+    void Update()
+    {
+        transform.position += Vector3.left * owner.CurrentSpeed * Time.deltaTime;
+        var c = sr.color;
+        if (fade < 0f)
+        {
+            c.a = Mathf.Clamp01((Time.time - born) / 0.3f) * Alpha;
+            if (transform.position.x < owner.MissX + owner.flowerSize * 0.5f) fade = 0f;
+        }
+        else
+        {
+            fade += Time.deltaTime / 0.3f;
+            c.a = Alpha * (1f - fade);
+            if (fade >= 1f) { Destroy(gameObject); return; }
+        }
+        sr.color = c;
+        if (transform.position.x < owner.KillX) Destroy(gameObject);
     }
 }
 

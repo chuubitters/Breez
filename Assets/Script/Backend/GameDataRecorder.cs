@@ -100,11 +100,43 @@ public static class GameDataRecorder
         }, queueOnFailure: true);
     }
 
-    /// <summary>mood = Lovely / Happy / Bored / Angry / Stress</summary>
+    // ---------------- จำกัดการบันทึกอารมณ์: 1 ครั้ง / 5 นาที ----------------
+    public const int MoodCooldownSeconds = 5 * 60;
+
+    static string MoodKey => "breez_last_mood_" + (BreezBackend.Instance.UserId ?? "guest");
+
+    /// <summary>ต้องรออีกกี่วินาทีจึงบันทึกอารมณ์ได้ (0 = บันทึกได้เลย) นับแยกตามบัญชี</summary>
+    public static int MoodCooldownLeft()
+    {
+        string saved = PlayerPrefs.GetString(MoodKey, "");
+        if (!long.TryParse(saved, out long last)) return 0;
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long left = last + MoodCooldownSeconds - now;
+        return left > 0 && left <= MoodCooldownSeconds ? (int)left : 0;   // เวลาเครื่องถูกย้อน => ไม่ล็อกค้าง
+    }
+
+    /// <summary>ข้อความ เช่น "บันทึกได้อีกครั้งใน 4:05 นาที"</summary>
+    public static string MoodCooldownText(int secondsLeft) =>
+        $"บันทึกอารมณ์ได้อีกครั้งใน {secondsLeft / 60}:{secondsLeft % 60:00} นาที";
+
+    static void MarkMoodLogged()
+    {
+        PlayerPrefs.SetString(MoodKey, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>mood = Lovely / Happy / Bored / Angry / Stress (บันทึกได้ 1 ครั้งต่อ 5 นาที)</summary>
     public static void LogMood(string mood, string note = null, Action<bool> done = null)
     {
         var backend = BreezBackend.Instance;
         if (!backend.IsLoggedIn) { done?.Invoke(false); return; }
+        int wait = MoodCooldownLeft();
+        if (wait > 0)
+        {
+            Saved?.Invoke(false, MoodCooldownText(wait));
+            done?.Invoke(false);
+            return;
+        }
         if (Array.IndexOf(Moods, mood) < 0)
         {
             Debug.LogError($"[Breez] Unknown mood '{mood}'. Use: {string.Join(", ", Moods)}");
@@ -118,6 +150,7 @@ public static class GameDataRecorder
             "p_note", string.IsNullOrWhiteSpace(note) ? "null" : Json.Str(note.Trim()),
             "p_recorded_at", Json.Str(now));
 
+        MarkMoodLogged();   // นับเวลาตั้งแต่กดบันทึก (รวมกรณีเก็บไว้ส่งตอนออนไลน์)
         backend.Rpc("log_mood", body, (ok, msg) =>
         {
             Saved?.Invoke(ok, ok ? "บันทึกอารมณ์แล้ว" : msg);

@@ -23,6 +23,8 @@ public class MoodPicker : MonoBehaviour
     public void SelectMood(string mood)
     {
         if (busy) return;
+        int wait = GameDataRecorder.MoodCooldownLeft();   // บันทึกได้ 1 ครั้ง / 5 นาที
+        if (wait > 0) { if (statusText != null) statusText.text = GameDataRecorder.MoodCooldownText(wait); return; }
         busy = true;
         if (statusText != null) statusText.text = "กำลังบันทึก...";
 
