@@ -316,29 +316,220 @@ def jingle(notes, step=0.13, last=1.6, db=-8):
 def sfx_mood():
     return finish_sfx(bell(n('A5'), 1.2, 1) + bell(n('E6'), 1.2, 0.5), -11)
 
+
+# ================================================================= สนุกขึ้น: เครื่องดนตรีเพิ่ม
+def uke(f, dur=0.5, amp=1.0):           # อูคูเลเล่/กีตาร์ดีดสั้นๆ
+    t = t_of(dur)
+    s = sum((0.9 / k) * np.sin(2 * np.pi * f * k * t + k) * np.exp(-t * (5 + k * 2.2)) for k in range(1, 7))
+    s += hp(noise(dur), 2000) * np.exp(-t * 200) * 0.15
+    return lp(s * np.minimum(1, t / 0.003), 5000) * amp * 0.35
+
+def glock(f, dur=1.0, amp=1.0):         # กล็อคเคนสปีล ใสๆ
+    t = t_of(dur)
+    s = np.sin(2 * np.pi * f * t) * np.exp(-t * 3.5) + 0.25 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 9) + 0.1 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 16)
+    return s * np.minimum(1, t / 0.001) * amp * 0.3
+
+def marimba(f, dur=0.45, amp=1.0):
+    t = t_of(dur)
+    s = np.sin(2 * np.pi * f * t) * np.exp(-t * 9) + 0.5 * np.sin(2 * np.pi * f * 4 * t) * np.exp(-t * 30)
+    return s * np.minimum(1, t / 0.002) * amp * 0.45
+
+def clap(amp=1.0):
+    out = np.zeros(int(0.25 * SR))
+    for k, d in enumerate((0.0, 0.011, 0.022)):
+        b = bp(noise(0.2), 900, 2600) * np.exp(-np.linspace(0, 1, int(0.2 * SR)) * (60 if k < 2 else 18))
+        i = int(d * SR); out[i:i + len(b)] += b[:len(out) - i]
+    return out * amp * 0.18
+
+def woodblock(f=1600, amp=1.0):
+    t = t_of(0.08)
+    return (np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 1.6 * t)) * np.exp(-t * 70) * amp * 0.4
+
+def pizz_bass(f, dur, amp=1.0):
+    t = t_of(dur)
+    s = np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * f * 2 * t)
+    return s * np.exp(-t * 6) * np.minimum(1, t / 0.004) * amp * 0.45
+
+def sweep(f0, f1, dur, amp=1.0, shape=1.0):  # เสียงเลื่อนขึ้น/ลง (การ์ตูน)
+    t = t_of(dur); u = (t / dur) ** shape
+    f = f0 * (f1 / f0) ** u
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * amp
+
+def bars(lines):  # "E5 . G5 . C6 . G5 ." ต่อ 1 ห้อง (8 ช่อง = โน้ตตัวเขบ็ต 1 ชั้น)
+    out = []
+    for b, line in enumerate(lines):
+        for i, tok in enumerate(line.split()):
+            if tok != '.': out.append((b * 8 + i, tok))
+    return out
+
+def song(bpm, chords, melody, lead='kalimba', drums=True, claps=True, strum=True, bass='pizz', pad_amt=0.3, mel_amp=0.8, seed=0):
+    """chords = รายการคอร์ดห้องละ 1 คอร์ด, melody = bars([...]) ความยาวเท่ากัน"""
+    beat = 60 / bpm; e8 = beat / 2
+    r = np.random.default_rng(seed)
+    length = beat * 4 * len(chords)
+    def render(buf):
+        for b, ch in enumerate(chords):
+            fr = [n(x) for x in ch]; t0 = b * beat * 4
+            if pad_amt: place(buf, pan(pad(fr, beat * 4 + 0.8, 1500, a=0.3, r=0.8), 0) * pad_amt, t0)
+            for q in range(4):  # จังหวะ
+                tq = t0 + q * beat
+                if bass == 'pizz': place(buf, pizz_bass(fr[0] / 2 if q % 2 == 0 else fr[0] / 2 * 1.5, beat * 0.9, 0.8), tq)
+                if drums:
+                    if q % 2 == 0: place(buf, soft_kick(0.55), tq)
+                    place(buf, pan(shaker(0.06, 0.9), 0.5), tq + e8)
+                    place(buf, pan(shaker(0.05, 0.45), -0.4), tq)
+                if claps and q % 2 == 1: place(buf, pan(clap(0.9), 0.1), tq)
+                if strum and q % 2 == 1:   # ตีคอร์ดแบบเด้งๆ ตรงจังหวะยก
+                    for k, f in enumerate(fr[1:4]):
+                        place(buf, pan(uke(f * 2, 0.35, 0.55), -0.35), tq + k * 0.012)
+                        place(buf, pan(uke(f * 2, 0.25, 0.35), -0.35), tq + e8 + k * 0.012)
+        inst = {'kalimba': lambda f: pluck(f, 0.7, 1.0, 6000), 'glock': lambda f: glock(f, 1.1, 1.0), 'marimba': lambda f: marimba(f, 0.5, 1.2)}[lead]
+        for pos, note in melody:
+            place(buf, pan(inst(n(note)) * mel_amp * r.uniform(0.85, 1.0), 0.15), pos * e8)
+    return length, render
+
+def bgm_menu_fun():
+    chords = [['C3', 'E3', 'G3', 'B3'], ['A2', 'C3', 'E3', 'G3'], ['F2', 'A2', 'C3', 'E3'], ['G2', 'B2', 'D3', 'F3']] * 2
+    mel = bars(['E5 . G5 . C6 . G5 .', 'A5 . G5 E5 . . C5 .', 'F5 . A5 . C6 . A5 G5', 'D5 . G5 . B5 . . .',
+                'E5 G5 C6 . E6 . D6 C6', 'A5 . E5 . C6 . A5 .', 'F5 A5 C6 . A5 . F5 .', 'G5 . D6 . B5 . G5 .',
+                # ท่อน B
+                'G5 . . E5 G5 . C6 .', 'C6 . B5 . A5 . E5 .', 'A5 . . F5 A5 . C6 .', 'B5 . D6 . G5 . . .',
+                'C6 . E6 . G6 . E6 .', 'E6 D6 C6 . A5 . C6 .', 'A5 . F5 . A5 . C6 D6', 'B5 . G5 . D6 . . .'])
+    L, rd = song(104, chords * 2, mel, 'kalimba', seed=11)
+    return make_loop(L, rd, rev=(1.6, 0.22), gain_db=-15)
+
+def bgm_power_fun():
+    chords = [['F2', 'A2', 'C3', 'F3'], ['C3', 'E3', 'G3', 'C4'], ['D3', 'F3', 'A3', 'D4'], ['Bb2', 'D3', 'F3', 'Bb3']] * 2
+    mel = bars(['C6 A5 F5 A5 C6 . . .', 'E5 G5 C6 . G5 E5 . .', 'F5 A5 D6 . A5 . F5 .', 'D6 . C6 . Bb5 . A5 .',
+                'F5 A5 C6 F6 . C6 A5 .', 'G5 . C6 . E6 . C6 .', 'A5 D6 F6 . D6 . A5 .', 'Bb5 . A5 . G5 . C6 .',
+                # ท่อน B
+                'A5 . A5 C6 . A5 . F5', 'G5 . G5 C6 . E6 . .', 'F5 . F5 A5 . D6 . .', 'D6 C6 Bb5 . F5 . . .',
+                'C6 . F6 . C6 . A5 .', 'E6 . C6 . G5 . E6 .', 'F6 . D6 . A5 . F6 .', 'D6 . C6 . Bb5 . C6 .'])
+    L, rd = song(120, chords * 2, mel, 'marimba', seed=12)
+    def render(buf):
+        rd(buf)
+        e8 = 60 / 120 / 2
+        for k in range(int(L / e8)):   # woodblock เด้งๆ ทุกตัวเขบ็ตที่ 3 ของจังหวะ
+            if k % 8 in (3, 6): place(buf, pan(woodblock(1700 if k % 8 == 3 else 1300, 0.5), 0.45), k * e8)
+    return make_loop(L, render, rev=(1.2, 0.18), gain_db=-14)
+
+def bgm_focus_fun():
+    chords = [['G2', 'B2', 'D3', 'G3'], ['E2', 'G2', 'B2', 'E3'], ['C3', 'E3', 'G3', 'C4'], ['D3', 'F#3', 'A3', 'D4']] * 2
+    mel = bars(['B5 . D6 . G6 . D6 .', 'E6 . B5 . G5 . . .', 'C6 . E6 . G6 . E6 .', 'F#6 . D6 . A5 . . .',
+                'B5 D6 G6 . D6 . B5 .', 'G5 . B5 . E6 . . .', 'E6 . G6 . C6 . E6 .', 'D6 . A5 . F#5 . D6 .',
+                # ท่อน B (โปร่งขึ้น ให้ผ่อนคลาย)
+                'D6 . . . B5 . . .', 'G6 . . . E6 . . .', 'E6 . . . C6 . G5 .', 'A5 . . . D6 . . .',
+                'G5 . B5 . D6 . G6 .', 'E6 . . . B5 . . .', 'C6 . E6 . G6 . . .', 'F#6 . E6 . D6 . . .'])
+    L, rd = song(88, chords * 2, mel, 'glock', drums=True, claps=False, strum=True, pad_amt=0.4, mel_amp=0.7, seed=13)
+    return make_loop(L, rd, rev=(2.0, 0.3), gain_db=-15)
+
+# ---------------- SFX สนุกขึ้น
+def sfx_click_fun():     # ป๊อปฟองเล็กๆ
+    s = sweep(500, 1300, 0.07, 1) * np.exp(-t_of(0.07) * 30)
+    return finish_sfx(s, -11, (0.3, 0.08))
+
+def sfx_back_fun():      # บู๊บ ลงต่ำ
+    s = sweep(900, 420, 0.16, 1, 0.7) * np.sin(np.pi * np.minimum(1, t_of(0.16) / 0.16)) ** 0.5
+    return finish_sfx(s, -11, (0.4, 0.1))
+
+def sfx_tick_fun():
+    return finish_sfx(woodblock(1500, 1) + glock(n('A5'), 0.3, 0.4)[:int(0.08 * SR)], -9, (0.4, 0.1))
+
+def sfx_go_fun():        # วู้ว! ขึ้น + กระดิ่ง
+    x = np.zeros(int(1.4 * SR))
+    w = sweep(300, 1400, 0.35, 0.6, 1.5) * np.sin(np.pi * t_of(0.35) / 0.35); x[:len(w)] += w
+    for i, nn in enumerate(['C6', 'E6', 'G6', 'C7']):
+        g = glock(n(nn), 1.0, 1); s = int((0.25 + i * 0.05) * SR); x[s:s + len(g)] += g[:len(x) - s]
+    x[int(0.25 * SR):int(0.25 * SR) + int(0.25 * SR)] += clap(1.2)[:int(0.25 * SR)]
+    return finish_sfx(x, -8, (0.9, 0.2))
+
+def sfx_inflate_fun():   # ยางยืดๆ เสียงสูงขึ้น
+    dur = 0.22; t = t_of(dur)
+    f = 300 * (1 + 0.8 * t / dur) * (1 + 0.04 * np.sin(2 * np.pi * 28 * t))
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.3 * np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR))
+    return finish_sfx(lp(s, 2200) * np.sin(np.pi * t / dur), -15, None)
+
+def sfx_pop_fun():       # ป๊อป! + ประกายเล็กๆ
+    t = t_of(0.5)
+    burst = hp(noise(0.5), 500) * np.exp(-t * 45)
+    blip = sweep(900, 200, 0.12, 0.8)
+    x = burst * 0.9; x[:len(blip)] += blip * np.exp(-t_of(0.12) * 20)
+    for i, nn in enumerate(['G6', 'C7']):
+        g = glock(n(nn), 0.35, 0.5); s = int((0.05 + i * 0.05) * SR); x[s:s + len(g)] += g[:len(x) - s]
+    return finish_sfx(x, -6, (0.5, 0.12))
+
+def sfx_point_fun():     # ติ๊ง-ติ๊ง แบบเก็บเหรียญ
+    x = np.zeros(int(0.6 * SR))
+    for i, nn in enumerate(['B6', 'E7']):
+        g = glock(n(nn), 0.5, 1); s = int(i * 0.06 * SR); x[s:s + len(g)] += g[:len(x) - s]
+    return finish_sfx(x, -10, (0.6, 0.15))
+
+def sfx_hit_fun():       # บึ้ง เด้งๆ (ไม่น่ากลัว)
+    t = t_of(0.5)
+    boing = sweep(420, 160, 0.5, 1) * (1 + 0.3 * np.sin(2 * np.pi * 14 * t)) * np.exp(-t * 5)
+    k = soft_kick(0.8); boing[:len(k)] += k[:len(boing)]
+    return finish_sfx(boing, -8, (0.5, 0.12))
+
+def sfx_whoosh_fun():
+    dur = 0.3; w = bp(noise(dur), 800, 3500) * np.sin(np.pi * t_of(dur) / dur) ** 2
+    return finish_sfx(w + sweep(500, 1200, dur, 0.15), -13, None)
+
+def sfx_bloom_fun():     # ฮาร์ปไล่ขึ้น + ประกาย
+    x = np.zeros(int(2.0 * SR))
+    for i, nn in enumerate(['C6', 'D6', 'E6', 'G6', 'A6', 'C7', 'E7']):
+        g = glock(n(nn), 1.2, 0.8)
+        s = int(i * 0.05 * SR); x[s:s + len(g)] += g[:len(x) - s]
+    x += hp(noise(2.0), 8000) * np.exp(-t_of(2.0) * 3) * 0.04
+    return finish_sfx(x, -10, (1.4, 0.3))
+
+def sfx_plant_fun():     # ป๊อปลงดิน + โบ๊ง
+    x = np.zeros(int(0.7 * SR))
+    b = sweep(250, 600, 0.18, 0.9) * np.exp(-t_of(0.18) * 10); x[:len(b)] += b
+    m = marimba(n('G5'), 0.5, 1); s = int(0.08 * SR); x[s:s + len(m)] += m[:len(x) - s]
+    return finish_sfx(x, -11, (0.6, 0.15))
+
+def fanfare(notes, step=0.11, last=1.4, db=-7, claps_on=True):
+    x = np.zeros(int((step * len(notes) + last) * SR))
+    for i, nn in enumerate(notes):
+        s = int(i * step * SR)
+        for sig in (glock(n(nn), last, 1), marimba(n(nn) / 2, 0.5, 0.7)):
+            x[s:s + len(sig)] += sig[:len(x) - s]
+    if claps_on:
+        for k in range(2):
+            c = clap(1.4); s = int((step * (len(notes) - 1) + k * 0.12) * SR); x[s:s + len(c)] += c[:len(x) - s]
+    return finish_sfx(x, db, (1.2, 0.25))
+
+def sfx_mood_fun():      # ดิ๊ง-ด่อง น่ารัก
+    x = np.zeros(int(1.2 * SR))
+    for i, nn in enumerate(['E6', 'C6']):
+        g = glock(n(nn), 1.0, 1); s = int(i * 0.14 * SR); x[s:s + len(g)] += g[:len(x) - s]
+    return finish_sfx(x, -11, (0.9, 0.2))
+
 # ================================================================= main
 if __name__ == '__main__':
-    save('bgm_menu', bgm_menu())
+    # เพลงเกมผ่อนคลาย (Calm Flow / Soundscape) ยังคงนุ่มนวลเหมือนเดิม
     save('bgm_calm_flow', bgm_calm())
-    save('bgm_power_release', bgm_power())
-    save('bgm_breathe_focus', bgm_focus())
     save('bgm_windy_mountain', bgm_windy())
     save('amb_wind', amb_wind())
     save('amb_rain', amb_rain())
-    save('ui_click', sfx_click())
-    save('ui_back', sfx_back())
-    save('count_tick', sfx_tick())
-    save('count_go', sfx_go())
     save('breath_in', sfx_breath(True))
     save('breath_out', sfx_breath(False))
-    save('balloon_inflate', sfx_inflate())
-    save('balloon_pop', sfx_pop())
-    save('focus_point', sfx_point())
-    save('focus_hit', sfx_hit())
-    save('focus_whoosh', sfx_whoosh())
-    save('flower_bloom', sfx_bloom())
-    save('flower_plant', sfx_plant())
-    save('result_win', jingle(['C5', 'E5', 'G5', 'C6']))
-    save('result_end', jingle(['G5', 'E5', 'C5'], 0.18, 1.8, -10))
     save('result_calm', jingle(['F5', 'A5', 'C6', 'E6'], 0.2, 2.2, -10))
-    save('mood_select', sfx_mood())
+    # สนุกขึ้น: เมนู / Power Release / ผึ้งเก็บดอกไม้ + เสียงเอฟเฟกต์
+    save('bgm_menu', bgm_menu_fun())
+    save('bgm_power_release', bgm_power_fun())
+    save('bgm_breathe_focus', bgm_focus_fun())
+    save('ui_click', sfx_click_fun())
+    save('ui_back', sfx_back_fun())
+    save('count_tick', sfx_tick_fun())
+    save('count_go', sfx_go_fun())
+    save('balloon_inflate', sfx_inflate_fun())
+    save('balloon_pop', sfx_pop_fun())
+    save('focus_point', sfx_point_fun())
+    save('focus_hit', sfx_hit_fun())
+    save('focus_whoosh', sfx_whoosh_fun())
+    save('flower_bloom', sfx_bloom_fun())
+    save('flower_plant', sfx_plant_fun())
+    save('result_win', fanfare(['C5', 'E5', 'G5', 'C6', 'E6', 'G6']))
+    save('result_end', fanfare(['G5', 'C6', 'E6', 'C6'], 0.14, 1.6, -8))
+    save('mood_select', sfx_mood_fun())
