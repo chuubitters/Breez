@@ -39,6 +39,11 @@ public class PlayerController : MonoBehaviour
     public bool clampToBottom = false;
     public float bottomMargin = 0.15f;
 
+    [Tooltip("ให้สคริปต์อื่นควบคุมการขึ้นลง (เช่น หายใจแบบกล่อง 4-4-4-4) — ยังตรวจจับการเป่าอยู่")]
+    public bool externalControl = false;
+    /// <summary>กำลังเป่าอยู่หรือไม่ (รวมปุ่มลูกศรขึ้น)</summary>
+    public bool IsBlowing => isFlying;
+
     private Rigidbody2D rb;
     private Animator anim;
 
@@ -145,7 +150,7 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isGameOver)
+        if (isGameOver || externalControl)
             return;
 
         if (instantControl)

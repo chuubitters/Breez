@@ -49,11 +49,29 @@ public class FlowerSpawner : MonoBehaviour
     public Sprite petalBitSprite;   // กลีบเล็กที่กระจายตอนเก็บ
     public TMP_FontAsset font;      // ตัวเลข +คะแนน
 
-    public enum Pattern { BreathWaves, Random }
+    public enum Pattern { BoxBreathing, Random, BreathWaves }
 
     [Header("รูปแบบดอกไม้")]
-    [Tooltip("BreathWaves = ดอกไม้มาเป็นรอบ เรียงเป็นเส้นโค้งขึ้น-ลงตามจังหวะหายใจ (ผ่อนคลาย)\nRandom = สุ่มทีละดอก (แบบเดิม)")]
-    public Pattern pattern = Pattern.BreathWaves;
+    [Tooltip("BoxBreathing = หายใจแบบกล่อง 4-4-4-4 (เข้า-กลั้น-ออก-กลั้น) มีข้อความบอกจังหวะ\nBreathWaves = ดอกไม้มาเป็นรอบ โค้งขึ้น-ลง\nRandom = สุ่มทีละดอก (แบบเดิม)")]
+    public Pattern pattern = Pattern.BoxBreathing;
+
+    [Header("หายใจแบบกล่อง 4-4-4-4 (BoxBreathing)")]
+    [Tooltip("วินาทีต่อ 1 ช่วง (หายใจเข้า / กลั้น / หายใจออก / กลั้น)")]
+    public float boxSeconds = 4f;
+    [Tooltip("จำนวนรอบ (1 รอบ = 4 ช่วง) — เวลาเล่นจะตั้งให้พอดีจำนวนรอบ")]
+    public int boxCycles = 4;
+    [Tooltip("เวลาเตรียมตัวก่อนเริ่มหายใจเข้า (วินาที)")]
+    public float boxLeadIn = 2f;
+    [Tooltip("ดอกไม้ 1 ดอกทุกกี่วินาที (1 = ช่วงละ 4 ดอก ตรงกับการนับ 4-3-2-1)")]
+    public float boxFlowerEvery = 1f;
+    [Tooltip("ความเร็วที่ดอกไม้ลอยเข้าหาผึ้ง")]
+    public float boxSpeed = 2.2f;
+    [Tooltip("ความสูงของกล่อง เทียบกับความสูงจอ")]
+    [Range(0.2f, 0.8f)] public float boxHeight = 0.5f;
+    [Tooltip("ตำแหน่งผึ้งแนวนอน (0 = กลางจอ, -1 = ขอบซ้าย)")]
+    [Range(-0.9f, 0f)] public float beeScreenX = -0.32f;
+    [Tooltip("เลื่อนกล่องลงจากกลางจอเล็กน้อย เว้นที่ให้ข้อความด้านบน")]
+    public float boxCenterOffset = -0.5f;
 
     [Header("คลื่นดอกไม้ตามลมหายใจ (BreathWaves)")]
     [Tooltip("ช่วงหายใจออก (เป่า) = เส้นโค้งไต่ขึ้น (วินาที)")]
@@ -98,13 +116,20 @@ public class FlowerSpawner : MonoBehaviour
     Transform bee;
     float beeRestY, waveHeight;
 
-    public bool IsWaves => pattern == Pattern.BreathWaves;
+    /// <summary>ดอกไม้เรียงตามจังหวะหายใจ (ดอกที่เลยผึ้งจะจางหาย)</summary>
+    public bool IsWaves => pattern != Pattern.Random;
+    public bool IsBox => pattern == Pattern.BoxBreathing;
     /// <summary>ดอกไม้ที่เลยผึ้งไปแล้ว (x น้อยกว่านี้) จะค่อยๆ หายไป = รอบนี้ไม่ทัน รอรอบถัดไป</summary>
     public float MissX => bee != null ? bee.position.x - flowerSize * 0.9f : float.MinValue;
-    public float CurrentSpeed => IsWaves ? waveSpeed : moveSpeed;
+    public float CurrentSpeed => IsBox ? boxSpeed : IsWaves ? waveSpeed : moveSpeed;
 
-    public void Begin() { running = true; timer = IsWaves ? 0.4f : 0.3f; }
-    public void Stop() { running = false; }
+    public void Begin()
+    {
+        running = true;
+        timer = IsWaves ? 0.4f : 0.3f;
+        if (IsBox) BoxBegin();
+    }
+    public void Stop() { running = false; if (prompt != null) prompt.Hide(); }
 
     void Start()
     {
@@ -137,8 +162,10 @@ public class FlowerSpawner : MonoBehaviour
         // ดอกไม้ต้องอยู่หน้าพื้นหลัง (Canvas พื้นหลัง sortingOrder 0)
         if (sortingOrder < 1) sortingOrder = 1;
 
+        if (IsBox) { BoxSetup(); bee = player != null ? player.transform : null; return; }
+
         // ---------- คลื่นตามลมหายใจ ----------
-        var player = FindObjectOfType<PlayerController>();
+        player = FindObjectOfType<PlayerController>();
         if (player != null)
         {
             bee = player.transform;
@@ -163,6 +190,7 @@ public class FlowerSpawner : MonoBehaviour
     void Update()
     {
         if (!running) return;
+        if (IsBox) { BoxUpdate(); return; }
         timer -= Time.deltaTime;
         if (timer > 0f) return;
         if (IsWaves)
@@ -218,6 +246,157 @@ public class FlowerSpawner : MonoBehaviour
                     WaveDot.Create(this, p, i * 0.06f);
                 }
         }
+    }
+
+    // =================================================================
+    // หายใจแบบกล่อง 4-4-4-4
+    //   หายใจเข้า 4 วิ  : ผึ้งค่อยๆ ลง (ระบบพาลงเอง ห้ามเป่า)
+    //   กลั้น 4 วิ      : ผึ้งบินตรงด้านล่าง
+    //   หายใจออก 4 วิ  : เป่าลมยาวๆ ผึ้งลอยขึ้น (หยุดเป่า = ผึ้งค้างอยู่ ไม่ตก)
+    //   กลั้น 4 วิ      : ผึ้งบินตรงด้านบน
+    // ดอกไม้เรียงเป็นรูปกล่องตามจังหวะ (ช่วงละ 4 ดอก) ข้อความด้านบนบอกว่าต้องทำอะไร + นับ 4-3-2-1
+    // =================================================================
+    public enum BoxPhase { Ready, Inhale, HoldLow, Exhale, HoldHigh, Done }
+
+    PlayerController player;
+    Rigidbody2D beeRb;
+    BoxBreathPrompt prompt;
+    float boxStart, boxEnd, nextArrival, boxTop, boxBottom, boxBeeX, lastArrivalY;
+    BoxPhase lastPhase = BoxPhase.Done;
+    int lastCount = -1;
+
+    float BoxClock => Time.time - boxStart - boxLeadIn;          // เวลาในจังหวะหายใจ (ติดลบ = ช่วงเตรียมตัว)
+    float BoxTotal => boxSeconds * 4f * Mathf.Max(1, boxCycles);
+
+    public BoxPhase PhaseAt(float tc, out float left)
+    {
+        if (tc < 0f) { left = -tc; return BoxPhase.Ready; }
+        if (tc >= BoxTotal) { left = 0f; return BoxPhase.Done; }
+        float inCycle = tc % (boxSeconds * 4f);
+        int i = Mathf.FloorToInt(inCycle / boxSeconds);
+        left = boxSeconds - (inCycle - i * boxSeconds);
+        return (BoxPhase)(i + 1);
+    }
+
+    /// <summary>ความสูงของเส้นทางดอกไม้ที่เวลา tc</summary>
+    float BoxPathY(float tc)
+    {
+        var ph = PhaseAt(tc, out float left);
+        float u = 1f - left / boxSeconds;   // 0..1 ภายในช่วง
+        switch (ph)
+        {
+            case BoxPhase.Inhale: return Mathf.Lerp(boxTop, boxBottom, Smooth(u));
+            case BoxPhase.HoldLow: return boxBottom;
+            case BoxPhase.Exhale: return Mathf.Lerp(boxBottom, boxTop, Smooth(u));
+            default: return boxTop;   // Ready / HoldHigh / Done
+        }
+    }
+
+    void BoxSetup()
+    {
+        var cam = Camera.main;
+        float half = cam != null && cam.orthographic ? cam.orthographicSize : 5f;
+        float cy = cam != null ? cam.transform.position.y : 0f;
+        float cx = cam != null ? cam.transform.position.x : 0f;
+        float aspect = cam != null ? cam.aspect : 16f / 9f;
+        float h = half * 2f * boxHeight;
+        float mid = cy + boxCenterOffset;
+        boxTop = mid + h * 0.5f;
+        boxBottom = mid - h * 0.5f;
+        boxBeeX = cx + half * aspect * beeScreenX;
+
+        if (player == null) player = FindObjectOfType<PlayerController>();
+        if (player != null)
+        {
+            player.externalControl = true;   // ผึ้งขยับตามจังหวะหายใจ (สคริปต์นี้ควบคุม)
+            beeRb = player.GetComponent<Rigidbody2D>();
+            var p = player.transform.position;
+            player.transform.position = new Vector3(boxBeeX, boxTop, p.z);   // เริ่มด้านบนของกล่อง (ก่อนหายใจเข้า)
+            if (beeRb != null) { beeRb.position = new Vector2(boxBeeX, boxTop); beeRb.velocity = Vector2.zero; beeRb.gravityScale = 0f; }
+        }
+        if (BFGameManager.instance != null)
+            BFGameManager.instance.gameDuration = boxLeadIn + BoxTotal + 0.8f;   // จบเมื่อครบจำนวนรอบ
+        if (prompt == null) prompt = BoxBreathPrompt.Create(font);
+    }
+
+    void BoxBegin()
+    {
+        if (player == null || prompt == null) BoxSetup();
+        boxStart = Time.time;
+        boxEnd = boxStart + boxLeadIn + BoxTotal;
+        nextArrival = boxStart + boxLeadIn;
+        lastArrivalY = boxTop;
+        lastPhase = BoxPhase.Done; lastCount = -1;
+        prompt.Show();
+    }
+
+    void BoxUpdate()
+    {
+        // ---- ดอกไม้: ดอกที่จะถึงผึ้งตอนเวลา nextArrival สร้างล่วงหน้าตามระยะทาง ----
+        float travel = Mathf.Max(0.1f, (spawnX - boxBeeX) / boxSpeed);
+        while (nextArrival <= boxEnd && nextArrival - Time.time <= travel)
+        {
+            float tc = nextArrival - boxStart - boxLeadIn;
+            float x = boxBeeX + (nextArrival - Time.time) * boxSpeed;
+            float y = BoxPathY(tc);
+            var ph = PhaseAt(tc + 0.001f, out float left);
+            // ดอกชมพู = หายใจเข้า/กลั้น, เหลือง = หายใจออก, โคลเวอร์ = กลางช่วงกลั้นด้านบน (รางวัลเมื่อหายใจออกจนสุด)
+            var type = types[0];
+            if (types.Length >= 2 && ph == BoxPhase.Exhale) type = types[1];
+            if (types.Length >= 3 && ph == BoxPhase.HoldHigh && Mathf.Abs(left - boxSeconds * 0.5f) < boxFlowerEvery * 0.5f) type = types[2];
+
+            var go = new GameObject("Flower_" + type.id);
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(x, y, 0f);
+            go.AddComponent<FlowerPickup>().Init(this, type, 0f);
+
+            // จุดเล็กๆ ระหว่างดอก ให้เห็นเส้นทางรูปกล่อง
+            for (int k = 1; k <= 2; k++)
+            {
+                float back = boxFlowerEvery * k / 3f;
+                float tb = tc - back;
+                if (tb < -boxFlowerEvery) continue;
+                WaveDot.Create(this, new Vector2(x - back * boxSpeed, BoxPathY(tb)), 0f);
+            }
+            nextArrival += boxFlowerEvery;
+        }
+
+        // ---- ข้อความบอกจังหวะ ----
+        var phase = PhaseAt(BoxClock, out float remain);
+        int count = Mathf.Clamp(Mathf.CeilToInt(remain - 0.001f), 1, Mathf.CeilToInt(Mathf.Max(boxSeconds, boxLeadIn)));
+        bool blowing = player != null && player.IsBlowing;
+        if (phase != lastPhase)
+        {
+            lastPhase = phase;
+            prompt.SetPhase(phase);
+            if (phase == BoxPhase.Inhale) BreezAudio.Play("breath_in", 0.7f);
+            else if (phase == BoxPhase.Exhale) BreezAudio.Play("breath_out", 0.7f);
+            else if (phase == BoxPhase.HoldLow || phase == BoxPhase.HoldHigh) BreezAudio.Play("count_tick", 0.4f);
+        }
+        if (count != lastCount) { lastCount = count; prompt.SetCount(phase == BoxPhase.Done ? 0 : count); }
+        prompt.SetNudge(phase, blowing, boxSeconds - remain);
+    }
+
+    // ผึ้งขยับตามจังหวะ: ลง (หายใจเข้า) อัตโนมัติ, ขึ้น (หายใจออก) เมื่อเป่า, กลั้น = บินตรง
+    void FixedUpdate()
+    {
+        if (!running || !IsBox || beeRb == null) return;
+        float dt = Time.fixedDeltaTime;
+        if (dt <= 0f) return;
+        float rate = (boxTop - boxBottom) / boxSeconds;
+        var phase = PhaseAt(BoxClock, out _);
+        bool blowing = player != null && player.IsBlowing;
+        float y = beeRb.position.y, target = y;
+        switch (phase)
+        {
+            case BoxPhase.Ready: target = Mathf.MoveTowards(y, boxTop, rate * 1.5f * dt); break;
+            case BoxPhase.Inhale: if (!blowing) target = Mathf.MoveTowards(y, boxBottom, rate * 1.1f * dt); break;
+            case BoxPhase.Exhale: if (blowing) target = Mathf.MoveTowards(y, boxTop, rate * 1.15f * dt); break;
+            default: break;   // กลั้น / จบ: บินตรง
+        }
+        beeRb.velocity = new Vector2(0f, (target - y) / dt);
+        var p = beeRb.position;
+        if (Mathf.Abs(p.x - boxBeeX) > 0.01f) beeRb.position = new Vector2(boxBeeX, p.y);
     }
 
     /// <summary>รูปโค้ง 0..1: ขึ้นแบบ smoothstep ช่วงหายใจออก แล้วลงแบบ smoothstep ช่วงหายใจเข้า</summary>

@@ -112,7 +112,9 @@ public static class BreezBreathPlayLayers
             // ผึ้งเก็บดอกไม้
             if (BreezBreathFocusBee.BodySprite == null) BreezBreathFocusBee.EnsureArt();
             var types = gm.spawner.types;
-            how = HowTo(top, gm.spawner.IsWaves
+            how = HowTo(top, gm.spawner.IsBox
+                ? "หายใจแบบกล่อง 4-4-4-4: หายใจเข้า 4 วิ (ผึ้งลง) · กลั้น 4 วิ\nหายใจออกโดยเป่า 4 วิ (ผึ้งขึ้น) · กลั้น 4 วิ  ทำตามข้อความด้านบนจอ"
+                : gm.spawner.IsWaves
                 ? "หายใจออกช้าๆ ให้ผึ้งลอยขึ้นตามแนวดอกไม้ แล้วหายใจเข้าให้ผึ้งค่อยๆ ลง\nดอกไม้มาเป็นรอบ ถ้าไม่ทันก็รอรอบถัดไปได้เลย"
                 : $"เป่าตัวเครื่องให้ผึ้งลอยขึ้น หยุดเป่าให้ผึ้งลดระดับ\nเก็บดอกไม้ให้ได้มากที่สุดภายใน {Mathf.RoundToInt(gm.gameDuration)} วินาที", out start, art =>
             {
