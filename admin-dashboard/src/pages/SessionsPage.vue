@@ -59,7 +59,7 @@ watch(() => props.modeFilter, v => { if (v) mode.value = v })
     <p v-if="list.error.value" class="banner err">{{ list.error.value }}</p>
     <div class="table-wrap" :class="{ loading: list.loading.value }">
       <table>
-        <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>โหมด</th><th>ผลการเล่น</th><th class="r">คะแนน</th><th class="r">ระยะเวลา</th></tr></thead>
+        <thead><tr><th>เวลา<i class="info" data-tip="เวลาที่บันทึกผลการเล่น (เวลาไทย)\nเล่นตอนออฟไลน์ = เวลาที่เล่นจริง ไม่ใช่เวลาที่ส่งขึ้นระบบ">i</i></th><th>ผู้ใช้</th><th>โหมด</th><th>ผลการเล่น<i class="info" data-tip="สรุปจากข้อมูลเฉพาะของแต่ละโหมด\nPower Release: ลูกโป่งที่เป่าแตก / ทั้งหมด\nBreathe &amp; Focus: ดอกไม้ที่เก็บได้\nCalm Flow: จำนวนดอก, ดอกที่บานมากสุด, หายใจออกนานสุด\nSoundscape: ฉาก, จำนวนรอบหายใจ\nQuick Session: รอบที่ฝึกครบ, % ที่ตรวจจับการหายใจออกได้">i</i></th><th class="r">คะแนน<i class="info" data-tip="คะแนนที่เกมส่งมาตอนจบ\nPower Release: แดง 1 · ฟ้า 2 ต่อลูก\nBreathe &amp; Focus: ชมพู 10 · เหลือง 20 · โคลเวอร์ 50\nSoundscape / Quick Session ไม่มีคะแนน (—)">i</i></th><th class="r">ระยะเวลา<i class="info" data-tip="วินาทีตั้งแต่เริ่มเล่นจนจบ ที่เกมส่งมา">i</i></th></tr></thead>
         <tbody>
           <tr v-for="s in list.rows.value" :key="s.session_id">
             <td class="muted" style="white-space:nowrap">{{ when(s.played_at) }}</td>

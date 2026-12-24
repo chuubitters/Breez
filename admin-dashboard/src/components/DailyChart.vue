@@ -13,7 +13,10 @@ const label = (d, i) => {
   if (n > 16 && i % Math.ceil(n / 12) !== 0) return ''
   return n > 10 ? dayOfMonth(d.day) : weekdayShort(d.day)
 }
-const tip = d => `${d.day}\n` + props.modes.map(m => `${m}: ${d[m] || 0}`).join('\n')
+const tip = d => {
+  const total = props.modes.reduce((a, m) => a + (d[m] || 0), 0)
+  return `${d.day} · รวม ${total} ครั้ง\n` + props.modes.filter(m => d[m]).map(m => `${m}: ${d[m]} ครั้ง`).join('\n') + '\nวิธีคำนวณ: นับการเล่นที่บันทึกในวันนั้น (เวลาไทย) แยกตามโหมด'
+}
 </script>
 
 <template>
@@ -23,7 +26,7 @@ const tip = d => `${d.day}\n` + props.modes.map(m => `${m}: ${d[m] || 0}`).join(
       <div class="y"><span v-for="t in ticks" :key="t">{{ t }}</span></div>
       <div class="plot">
         <div class="grid"><i v-for="t in ticks" :key="t"></i></div>
-        <div v-for="(d, i) in days" :key="d.day" class="col" :title="tip(d)">
+        <div v-for="(d, i) in days" :key="d.day" class="col" :data-tip="tip(d)">
           <div class="stack">
             <span v-for="m in modes" :key="m" :style="{ height: ((d[m] || 0) / max) * 200 + 'px', background: MODE_COLOR[m] }"></span>
           </div>

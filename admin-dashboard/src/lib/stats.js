@@ -84,6 +84,7 @@ export function summarize(rows) {
     returning,
     returningPct: pctOf(returning, users.size),
     perPlayer: users.size ? rows.length / users.size : 0,
+    activeDays: new Set(rows.map(r => bkkDay(r.played_at))).size,
   }
 }
 

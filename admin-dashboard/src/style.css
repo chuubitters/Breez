@@ -269,8 +269,6 @@ td .sub { display: block; font-size: 12px; color: var(--muted) }
 .donut-legend li.on { background: #f2f4ef }
 /* ไอคอน ⓘ / กล่องที่มีคำอธิบายวิธีคำนวณ */
 [data-tip] { position: relative }
-[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; width: max-content; max-width: 280px; white-space: normal;
-  background: #2f3631; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.45; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); pointer-events: none }
 .info { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #eef0ec; color: var(--muted); font-size: 10px; font-weight: 700; font-style: normal; margin-left: 6px; cursor: help; vertical-align: 2px }
 .metric[data-tip] { cursor: help }
 
@@ -298,3 +296,11 @@ td .sub { display: block; font-size: 12px; color: var(--muted) }
 .donut-num.sm { font-size: 16px }
 .donut-legend li.top { background: #f5f7f2; font-weight: 600 }
 .donut-legend li.top .lbl::after { content: 'มากที่สุด'; margin-left: 6px; font-size: 10px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 1px 6px; border-radius: 999px }
+
+/* กล่องคำอธิบาย (data-tip) */
+.tooltip { position: fixed; z-index: 1000; max-width: 300px; white-space: pre-line; background: #2f3631; color: #fff; font-size: 12px; line-height: 1.5;
+  padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.16); pointer-events: none; opacity: 0; transition: opacity .12s }
+.tooltip.on { opacity: 1 }
+th .info { margin-left: 4px }
+[data-tip] { cursor: help }
+button[data-tip], .click[data-tip], li[data-tip] { cursor: pointer }

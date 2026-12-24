@@ -80,7 +80,7 @@ const supers = computed(() => staff.value.filter(s => s.role === 'owner').length
     <div class="card-head"><h2>แอดมินทั้งหมด</h2><p>ทั้งหมด {{ staff.length }} บัญชี · Super Admin {{ supers }} · Admin {{ staff.length - supers }}</p></div>
     <div class="table-wrap" :class="{ loading }">
       <table>
-        <thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th>เข้าใช้งานล่าสุด</th><th></th></tr></thead>
+        <thead><tr><th>ชื่อ</th><th>สิทธิ์<i class="info" data-tip="Super Admin = ใช้งานได้ทุกส่วน รวมข้อมูลอารมณ์และจัดการแอดมิน\nAdmin = ดูข้อมูลการฝึกและอุปกรณ์">i</i></th><th>เข้าใช้งานล่าสุด<i class="info" data-tip="เวลาที่เข้าสู่ระบบครั้งล่าสุด (เกมหรือแดชบอร์ด)">i</i></th><th></th></tr></thead>
         <tbody>
           <tr v-for="s in staff" :key="s.user_id">
             <td><strong>{{ s.name }}</strong><span v-if="s.user_id === me.user_id" class="muted"> (คุณ)</span><span class="sub">{{ s.email }}</span></td>

@@ -89,9 +89,9 @@ public class BoxBreathPrompt : MonoBehaviour
         {
             case FlowerSpawner.BoxPhase.Ready: title.text = "เตรียมตัว"; baseHint = "ผึ้งจะพาไปตามแนวดอกไม้"; break;
             case FlowerSpawner.BoxPhase.Inhale: title.text = "หายใจเข้า"; baseHint = "สูดลมเข้าช้าๆ ทางจมูก"; c = CIn; step = 0; break;
-            case FlowerSpawner.BoxPhase.HoldLow: title.text = "กลั้นหายใจ"; baseHint = "ค้างไว้ ผึ้งบินตรงไปเก็บดอกไม้"; c = CHold; step = 1; break;
-            case FlowerSpawner.BoxPhase.Exhale: title.text = "หายใจออก"; baseHint = "เป่าลมออกยาวๆ ให้ผึ้งลอยขึ้น"; c = COut; step = 2; break;
-            case FlowerSpawner.BoxPhase.HoldHigh: title.text = "กลั้นหายใจ"; baseHint = "ค้างไว้ เก็บโคลเวอร์ด้านบน"; c = CHold; step = 3; break;
+            case FlowerSpawner.BoxPhase.HoldLow: title.text = "กลั้นหายใจ"; baseHint = "ค้างไว้ ผึ้งบินตรง"; c = CHold; step = 1; break;
+            case FlowerSpawner.BoxPhase.Exhale: title.text = "หายใจออก"; baseHint = "เป่าลมยาวๆ ให้ผึ้งลอยขึ้นเก็บดอกไม้"; c = COut; step = 2; break;
+            case FlowerSpawner.BoxPhase.HoldHigh: title.text = "กลั้นหายใจ"; baseHint = "ค้างไว้ ผึ้งบินตรงด้านบน"; c = CHold; step = 3; break;
             case FlowerSpawner.BoxPhase.Done: title.text = "เยี่ยมมาก!"; baseHint = "หายใจครบทุกรอบแล้ว"; break;
         }
         circleImg.color = c;

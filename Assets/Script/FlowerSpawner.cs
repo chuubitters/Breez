@@ -62,8 +62,6 @@ public class FlowerSpawner : MonoBehaviour
     public int boxCycles = 4;
     [Tooltip("เวลาเตรียมตัวก่อนเริ่มหายใจเข้า (วินาที)")]
     public float boxLeadIn = 2f;
-    [Tooltip("ดอกไม้ 1 ดอกทุกกี่วินาที (1 = ช่วงละ 4 ดอก ตรงกับการนับ 4-3-2-1)")]
-    public float boxFlowerEvery = 1f;
     [Tooltip("ความเร็วที่ดอกไม้ลอยเข้าหาผึ้ง")]
     public float boxSpeed = 2.2f;
     [Tooltip("ความสูงของกล่อง เทียบกับความสูงจอ")]
@@ -254,16 +252,24 @@ public class FlowerSpawner : MonoBehaviour
     //   กลั้น 4 วิ      : ผึ้งบินตรงด้านล่าง
     //   หายใจออก 4 วิ  : เป่าลมยาวๆ ผึ้งลอยขึ้น (หยุดเป่า = ผึ้งค้างอยู่ ไม่ตก)
     //   กลั้น 4 วิ      : ผึ้งบินตรงด้านบน
-    // ดอกไม้เรียงเป็นรูปกล่องตามจังหวะ (ช่วงละ 4 ดอก) ข้อความด้านบนบอกว่าต้องทำอะไร + นับ 4-3-2-1
+    // ดอกไม้มีเฉพาะช่วงหายใจออก (4 ดอกไล่ขึ้น + โคลเวอร์บนยอด) ข้อความด้านบนบอกว่าต้องทำอะไร + นับ 4-3-2-1
     // =================================================================
     public enum BoxPhase { Ready, Inhale, HoldLow, Exhale, HoldHigh, Done }
 
     PlayerController player;
     Rigidbody2D beeRb;
     BoxBreathPrompt prompt;
-    float boxStart, boxEnd, nextArrival, boxTop, boxBottom, boxBeeX, lastArrivalY;
+    float boxStart, boxEnd, boxTop, boxBottom, boxBeeX;
     BoxPhase lastPhase = BoxPhase.Done;
     int lastCount = -1;
+    int flowerIndex;
+    const int PerExhale = 5;   // 4 ดอกเหลืองระหว่างหายใจออก + โคลเวอร์ 1 ดอกบนยอด
+
+    float BoxExhaleStart(int cycle) => cycle * boxSeconds * 4f + boxSeconds * 2f;
+    float BoxExhaleEnd(int cycle) => BoxExhaleStart(cycle) + boxSeconds;
+    /// <summary>เวลา (ในจังหวะหายใจ) ที่ดอกที่ k ของรอบนั้นมาถึงผึ้ง</summary>
+    float BoxArrival(int cycle, int k) =>
+        k < PerExhale - 1 ? BoxExhaleStart(cycle) + (k + 0.5f) * boxSeconds / (PerExhale - 1) : BoxExhaleEnd(cycle);
 
     float BoxClock => Time.time - boxStart - boxLeadIn;          // เวลาในจังหวะหายใจ (ติดลบ = ช่วงเตรียมตัว)
     float BoxTotal => boxSeconds * 4f * Mathf.Max(1, boxCycles);
@@ -324,41 +330,42 @@ public class FlowerSpawner : MonoBehaviour
         if (player == null || prompt == null) BoxSetup();
         boxStart = Time.time;
         boxEnd = boxStart + boxLeadIn + BoxTotal;
-        nextArrival = boxStart + boxLeadIn;
-        lastArrivalY = boxTop;
+        flowerIndex = 0;
         lastPhase = BoxPhase.Done; lastCount = -1;
         prompt.Show();
     }
 
     void BoxUpdate()
     {
-        // ---- ดอกไม้: ดอกที่จะถึงผึ้งตอนเวลา nextArrival สร้างล่วงหน้าตามระยะทาง ----
+        // ---- ดอกไม้เฉพาะช่วงหายใจออก: 4 ดอกไล่ขึ้นตามแนวที่ผึ้งลอย + โคลเวอร์บนยอดตอนหายใจออกสุด ----
+        //      ช่วงหายใจเข้าและกลั้นไม่มีดอกไม้ (ผู้เล่นโฟกัสที่การหายใจอย่างเดียว)
         float travel = Mathf.Max(0.1f, (spawnX - boxBeeX) / boxSpeed);
-        while (nextArrival <= boxEnd && nextArrival - Time.time <= travel)
+        while (true)
         {
-            float tc = nextArrival - boxStart - boxLeadIn;
-            float x = boxBeeX + (nextArrival - Time.time) * boxSpeed;
-            float y = BoxPathY(tc);
-            var ph = PhaseAt(tc + 0.001f, out float left);
-            // ดอกชมพู = หายใจเข้า/กลั้น, เหลือง = หายใจออก, โคลเวอร์ = กลางช่วงกลั้นด้านบน (รางวัลเมื่อหายใจออกจนสุด)
-            var type = types[0];
-            if (types.Length >= 2 && ph == BoxPhase.Exhale) type = types[1];
-            if (types.Length >= 3 && ph == BoxPhase.HoldHigh && Mathf.Abs(left - boxSeconds * 0.5f) < boxFlowerEvery * 0.5f) type = types[2];
+            int cycle = flowerIndex / PerExhale, k = flowerIndex % PerExhale;
+            if (cycle >= Mathf.Max(1, boxCycles)) break;
+            float tc = BoxArrival(cycle, k);
+            float arrive = boxStart + boxLeadIn + tc;
+            if (arrive - Time.time > travel) break;
 
+            float x = boxBeeX + (arrive - Time.time) * boxSpeed;
+            var type = k == PerExhale - 1 && types.Length >= 3 ? types[2] : types.Length >= 2 ? types[1] : types[0];
             var go = new GameObject("Flower_" + type.id);
             go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(x, y, 0f);
+            go.transform.position = new Vector3(x, BoxPathY(Mathf.Min(tc, BoxExhaleEnd(cycle) - 0.001f)), 0f);
             go.AddComponent<FlowerPickup>().Init(this, type, 0f);
 
-            // จุดเล็กๆ ระหว่างดอก ให้เห็นเส้นทางรูปกล่อง
-            for (int k = 1; k <= 2; k++)
+            // จุดเล็กๆ ระหว่างดอกในช่วงหายใจออกเดียวกัน ให้เห็นแนวลอยขึ้น
+            if (k > 0)
             {
-                float back = boxFlowerEvery * k / 3f;
-                float tb = tc - back;
-                if (tb < -boxFlowerEvery) continue;
-                WaveDot.Create(this, new Vector2(x - back * boxSpeed, BoxPathY(tb)), 0f);
+                float prev = BoxArrival(cycle, k - 1);
+                for (int d = 1; d <= 2; d++)
+                {
+                    float tb = Mathf.Lerp(prev, tc, d / 3f);
+                    WaveDot.Create(this, new Vector2(x - (tc - tb) * boxSpeed, BoxPathY(Mathf.Min(tb, BoxExhaleEnd(cycle) - 0.001f))), 0f);
+                }
             }
-            nextArrival += boxFlowerEvery;
+            flowerIndex++;
         }
 
         // ---- ข้อความบอกจังหวะ ----
