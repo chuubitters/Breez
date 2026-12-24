@@ -2,7 +2,7 @@
 // ภาพรวม: ตัวเลขหลัก 4 ตัว + การฝึกรายวัน + โหมดที่นิยม + อารมณ์/อุปกรณ์ + ช่วงเวลาที่ฝึก
 // กราฟแต่ละแบบมีหน้าที่ไม่ซ้ำกัน และสลับมุมมองได้ด้วยปุ่มเล็ก ๆ บนการ์ด
 import { computed, ref, watch } from 'vue'
-import { loadSessions, summarize, changePct, dailyByMode, modeTable, moodSummary, loadMoods,
+import { secText, loadSessions, summarize, changePct, dailyByMode, modeTable, moodSummary, loadMoods,
   byHour, byWeekday, dailyPlayers, MOOD_KEYS } from '../lib/stats'
 import { rpc } from '../lib/supabase'
 import { MODE_COLOR, MODE_INFO, MOODS, number } from '../lib/format'
@@ -48,12 +48,23 @@ const dev = computed(() => ({
 const s = computed(() => summarize(data.value.cur))
 const p = computed(() => summarize(data.value.prev))
 const delta = key => (props.days ? changePct(s.value[key], p.value[key]) : null)
-const kpis = computed(() => [
-  { label: 'ผู้ใช้ที่เข้ามาฝึก', value: number(s.value.players), unit: 'คน', d: delta('players'), how: 'จำนวนผู้ใช้ไม่ซ้ำกันที่ฝึกอย่างน้อย 1 ครั้งในช่วงเวลาที่เลือก' },
-  { label: 'จำนวนครั้งที่ฝึก', value: number(s.value.sessions), unit: 'ครั้ง', d: delta('sessions'), how: 'จำนวนครั้งที่ฝึกรวมทุกโหมด' },
-  { label: 'เวลาฝึกรวม', value: number(s.value.minutes / 60, 1), unit: 'ชั่วโมง', d: delta('minutes'), how: 'ผลรวมระยะเวลาการฝึกทุกครั้ง' },
-  { label: 'ผู้ใช้ที่กลับมาฝึกซ้ำ', value: `${s.value.returningPct}%`, unit: '', d: null, how: 'ผู้ใช้ที่ฝึกมากกว่า 1 วัน ÷ ผู้ใช้ทั้งหมดที่ฝึกในช่วงนี้ × 100' },
-])
+const kpis = computed(() => {
+  const c = s.value
+  return [
+    { label: 'ผู้ใช้ที่เข้ามาฝึก', value: number(c.players), unit: 'คน', d: delta('players'),
+      how: `นับผู้ใช้ไม่ซ้ำกันที่ฝึกอย่างน้อย 1 ครั้ง (${periodText.value})\nที่มา: ตาราง play_sessions` },
+    { label: 'จำนวนครั้งที่ฝึก', value: number(c.sessions), unit: 'ครั้ง', d: delta('sessions'),
+      how: `นับการเล่นทุกโหมดรวมกัน 1 ครั้ง = 1 แถวใน play_sessions\n▲▼ = (ช่วงนี้ − ช่วงก่อนหน้าที่ยาวเท่ากัน) ÷ ช่วงก่อนหน้า × 100` },
+    { label: 'เวลาฝึกรวม', value: number(c.minutes / 60, 1), unit: 'ชั่วโมง', d: delta('minutes'),
+      how: `ผลรวมระยะเวลาทุกครั้ง = ${number(c.minutes, 0)} นาที ÷ 60\nระยะเวลา = วินาทีตั้งแต่เริ่มจนจบที่เกมส่งมา` },
+    { label: 'เวลาต่อครั้ง (มัธยฐาน)', value: c.sessions ? secText(c.medianDuration) : '—', unit: '', d: null,
+      how: `เรียงระยะเวลาทุกครั้งแล้วเลือกค่าตรงกลาง (ไม่ถูกดึงด้วยครั้งที่สั้น/ยาวผิดปกติ)\nค่าเฉลี่ย = ${c.sessions ? secText(c.avgDuration) : '—'}` },
+    { label: 'ผู้ใช้ที่กลับมาฝึกซ้ำ', value: `${c.returningPct}%`, unit: '', d: null,
+      how: `ผู้ใช้ที่ฝึกมากกว่า 1 วัน ÷ ผู้ใช้ทั้งหมด × 100\n= ${c.returning} ÷ ${c.players} คน` },
+    { label: 'วันที่มีการฝึก', value: number(c.activeDays), unit: 'วัน', d: delta('activeDays'),
+      how: `นับจำนวนวัน (เวลาไทย) ที่มีการฝึกอย่างน้อย 1 ครั้ง ${props.days ? `จาก ${props.days} วัน` : ''}` },
+  ]
+})
 
 // การฝึกรายวัน: สลับ จำนวนครั้ง / จำนวนผู้ใช้
 const dailyView = ref('sessions')
@@ -80,7 +91,7 @@ const showMood = computed(() => isSuper.value && !!moods.value)
   <p v-if="data.truncated" class="banner note">ข้อมูลมีมากกว่า 8,000 รายการ ระบบจึงคำนวณจาก 8,000 รายการล่าสุด กรุณาเลือกช่วงเวลาที่สั้นลงเพื่อความแม่นยำ</p>
 
   <!-- ตัวเลขหลัก -->
-  <section class="kpis" :class="{ loading }">
+  <section class="kpis six" :class="{ loading }">
     <div v-for="k in kpis" :key="k.label" class="kpi">
       <div class="label">{{ k.label }}<i class="info" :data-tip="k.how">i</i></div>
       <div class="value">{{ k.value }}<small v-if="k.unit">{{ k.unit }}</small></div>
@@ -94,7 +105,7 @@ const showMood = computed(() => isSuper.value && !!moods.value)
   <!-- การฝึกรายวัน -->
   <section class="card" :class="{ loading }">
     <div class="card-head">
-      <h2>การฝึกรายวัน</h2>
+      <h2>การฝึกรายวัน<i class="info" data-tip="นับจำนวนครั้ง (หรือผู้ใช้ไม่ซ้ำ) ในแต่ละวันตามเวลาไทย\nแสดงสูงสุด 60 วันล่าสุด · ชี้ที่แท่งเพื่อดูตัวเลขของวันนั้น">i</i></h2>
       <div class="seg seg-sm">
         <button :class="{ on: dailyView === 'sessions' }" @click="dailyView = 'sessions'">จำนวนครั้ง</button>
         <button :class="{ on: dailyView === 'players' }" @click="dailyView = 'players'">จำนวนผู้ใช้</button>
@@ -109,7 +120,8 @@ const showMood = computed(() => isSuper.value && !!moods.value)
     <article class="card">
       <div class="card-head"><h2>โหมดที่นิยม<i class="info" data-tip="สัดส่วน = จำนวนครั้งของโหมดนั้น ÷ จำนวนครั้งทุกโหมด × 100">i</i></h2><button class="btn-link small" @click="emit('navigate', 'modes')">ดูข้อมูลแต่ละโหมด</button></div>
       <ul class="rank">
-        <li v-for="(m, i) in modes" :key="m.mode" class="click" @click="emit('navigate', 'modes', { mode: m.mode })">
+        <li v-for="(m, i) in modes" :key="m.mode" class="click" @click="emit('navigate', 'modes', { mode: m.mode })"
+          :data-tip="`${m.mode}\n${number(m.sessions)} ครั้ง ÷ ${number(s.sessions)} ครั้งทั้งหมด = ${m.share}%\nผู้ใช้ที่ฝึกโหมดนี้ ${number(m.players)} คน · เวลาเฉลี่ย ${m.sessions ? secText(m.avgDuration) : '—'}/ครั้ง\nกดเพื่อดูรายละเอียดโหมด`">
           <span class="rank-no">{{ i + 1 }}</span>
           <span class="rank-name"><b>{{ m.mode }}</b><small>{{ MODE_INFO[m.mode] }}</small></span>
           <span class="rank-bar"><span :style="{ width: (m.share / maxShare) * 100 + '%', background: MODE_COLOR[m.mode] }"></span></span>
@@ -120,14 +132,14 @@ const showMood = computed(() => isSuper.value && !!moods.value)
 
     <!-- อารมณ์ (Super Admin) / ช่วงเวลาที่ฝึก -->
     <article v-if="showMood" class="card">
-      <div class="card-head"><h2>อารมณ์ของผู้ใช้</h2><button class="btn-link small" @click="emit('navigate', 'moods')">ดูรายละเอียด</button></div>
+      <div class="card-head"><h2>อารมณ์ของผู้ใช้<i class="info" data-tip="นับผู้ใช้ตามอารมณ์ล่าสุดที่บันทึกในช่วงนี้ (1 คนนับ 1 ครั้ง)\nตรงกลาง = (เครียด + โกรธ) ÷ ผู้ใช้ที่บันทึกอารมณ์ × 100\nที่มา: ตาราง mood_logs">i</i></h2><button class="btn-link small" @click="emit('navigate', 'moods')">ดูรายละเอียด</button></div>
       <Donut v-if="moods.people" :parts="donutMoods" :center="moods.tensePct + '%'" center-sub="เครียด/โกรธ" unit="คน"
         how="นับผู้ใช้ตามอารมณ์ล่าสุดที่บันทึกในช่วงนี้ (1 คนนับ 1 ครั้ง)" />
       <p v-else class="empty">ยังไม่มีการบันทึกอารมณ์ในช่วงเวลานี้</p>
     </article>
     <article v-else class="card">
       <div class="card-head">
-        <h2>ช่วงเวลาที่ฝึก</h2>
+        <h2>ช่วงเวลาที่ฝึก<i class="info" data-tip="นับจำนวนครั้งตามเวลาที่บันทึกผล (เวลาไทย)\nชี้ที่แท่งเพื่อดูจำนวนและสัดส่วน">i</i></h2>
         <div class="seg seg-sm">
           <button :class="{ on: timeView === 'hour' }" @click="timeView = 'hour'">รายชั่วโมง</button>
           <button :class="{ on: timeView === 'week' }" @click="timeView = 'week'">วันในสัปดาห์</button>
@@ -142,7 +154,7 @@ const showMood = computed(() => isSuper.value && !!moods.value)
   <section class="grid-2 wide-left" :class="{ loading }">
     <article v-if="showMood" class="card">
       <div class="card-head">
-        <h2>ช่วงเวลาที่ฝึก</h2>
+        <h2>ช่วงเวลาที่ฝึก<i class="info" data-tip="นับจำนวนครั้งตามเวลาที่บันทึกผล (เวลาไทย)\nชี้ที่แท่งเพื่อดูจำนวนและสัดส่วน">i</i></h2>
         <div class="seg seg-sm">
           <button :class="{ on: timeView === 'hour' }" @click="timeView = 'hour'">รายชั่วโมง</button>
           <button :class="{ on: timeView === 'week' }" @click="timeView = 'week'">วันในสัปดาห์</button>
@@ -153,7 +165,7 @@ const showMood = computed(() => isSuper.value && !!moods.value)
         :how="timeView === 'hour' ? 'นับจำนวนครั้งที่เริ่มฝึกในแต่ละชั่วโมง (เวลาประเทศไทย)' : 'นับจำนวนครั้งที่ฝึกในแต่ละวันของสัปดาห์'" />
     </article>
     <article class="card" :style="showMood ? null : 'grid-column: 1 / -1'">
-      <div class="card-head"><h2>อุปกรณ์ Breath Gadget</h2><button class="btn-link small" @click="emit('navigate', 'devices')">ดูรายละเอียด</button></div>
+      <div class="card-head"><h2>อุปกรณ์ Breath Gadget<i class="info" data-tip="ออนไลน์ = เชื่อมต่อกับเกมอยู่ และอัปเดตสถานะภายใน 5 นาทีล่าสุด\nแบตเตอรี่ต่ำ = ต่ำกว่า 20%\nที่มา: ตาราง devices">i</i></h2><button class="btn-link small" @click="emit('navigate', 'devices')">ดูรายละเอียด</button></div>
       <div class="dev-stats">
         <div><span class="muted small">ออนไลน์อยู่ตอนนี้</span><b>{{ dev.online }}<small> / {{ dev.total }} เครื่อง</small></b></div>
         <div><span class="muted small">แบตเตอรี่ต่ำกว่า 20%</span><b :class="{ bad: dev.low }">{{ dev.low }}<small> เครื่อง</small></b></div>

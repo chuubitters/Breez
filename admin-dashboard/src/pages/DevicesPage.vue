@@ -39,15 +39,15 @@ const iconColor = d => { const c = String(d.device_icon || '').split('|')[1]; re
     <div class="toolbar" style="margin-bottom:12px">
       <div class="seg">
         <button :class="{ on: filter === 'all' }" @click="filter = 'all'">ทั้งหมด {{ counts.all }}</button>
-        <button :class="{ on: filter === 'online' }" @click="filter = 'online'">ออนไลน์ {{ counts.online }}</button>
-        <button :class="{ on: filter === 'low' }" @click="filter = 'low'">แบตเตอรี่ต่ำ {{ counts.low }}</button>
-        <button :class="{ on: filter === 'stale' }" @click="filter = 'stale'">ไม่ได้ใช้งานเกิน 14 วัน {{ counts.stale }}</button>
+        <button :class="{ on: filter === 'online' }" @click="filter = 'online'" data-tip="เชื่อมต่อกับเกมอยู่ และส่งสถานะภายใน 5 นาทีล่าสุด">ออนไลน์ {{ counts.online }}</button>
+        <button :class="{ on: filter === 'low' }" @click="filter = 'low'" data-tip="แบตเตอรี่ต่ำกว่า 20%">แบตเตอรี่ต่ำ {{ counts.low }}</button>
+        <button :class="{ on: filter === 'stale' }" @click="filter = 'stale'" data-tip="ออฟไลน์ และไม่ได้ส่งสถานะมานานกว่า 14 วัน">ไม่ได้ใช้งานเกิน 14 วัน {{ counts.stale }}</button>
       </div>
       <input v-model="search" class="input search" placeholder="ค้นหาชื่ออุปกรณ์หรือชื่อเจ้าของ" />
     </div>
     <div class="table-wrap" :class="{ loading }">
       <table>
-        <thead><tr><th>อุปกรณ์</th><th>เจ้าของ</th><th>สถานะ</th><th class="r">แบตเตอรี่</th><th class="r">จำนวนครั้งที่ใช้</th><th>อัปเดตล่าสุด</th></tr></thead>
+        <thead><tr><th>อุปกรณ์<i class="info" data-tip="ชื่อและสีไอคอนที่ผู้ใช้ตั้งในหน้า Gadget Setting">i</i></th><th>เจ้าของ</th><th>สถานะ<i class="info" data-tip="ออนไลน์ = เกมเชื่อมต่ออุปกรณ์อยู่ และส่งสถานะล่าสุดภายใน 5 นาที\nนอกนั้นถือว่าออฟไลน์">i</i></th><th class="r">แบตเตอรี่<i class="info" data-tip="ระดับแบตเตอรี่ล่าสุดที่อุปกรณ์ส่งมา\nสีแดง = ต่ำกว่า 20%\n— = อุปกรณ์ยังไม่ได้ต่อวงจรวัดแบต">i</i></th><th class="r">จำนวนครั้งที่ใช้<i class="info" data-tip="จำนวนการเล่นทั้งหมดที่บันทึกพร้อมอุปกรณ์เครื่องนี้ (ทุกช่วงเวลา)">i</i></th><th>อัปเดตล่าสุด<i class="info" data-tip="เวลาที่อุปกรณ์ส่งสถานะครั้งล่าสุด">i</i></th></tr></thead>
         <tbody>
           <tr v-for="d in shown" :key="d.device_id">
             <td><i class="dot" :style="{ background: iconColor(d) }"></i>{{ d.device_name || 'Breath Gadget' }}</td>

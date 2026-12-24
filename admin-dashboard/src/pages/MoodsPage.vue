@@ -44,7 +44,7 @@ function exportCsv() {
       <div class="card-head"><h2>จำนวนผู้ใช้แยกตามอารมณ์</h2><p>{{ number(m.people) }} คน · {{ number(m.records) }} รายการบันทึก</p></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>อารมณ์</th><th class="r">จำนวนผู้ใช้</th><th class="r">สัดส่วน</th><th class="r">จำนวนบันทึก</th></tr></thead>
+          <thead><tr><th>อารมณ์</th><th class="r">จำนวนผู้ใช้<i class="info" data-tip="ผู้ใช้ที่บันทึกอารมณ์นี้เป็นครั้งล่าสุดในช่วงเวลาที่เลือก (1 คนนับ 1 ครั้ง)">i</i></th><th class="r">สัดส่วน<i class="info" data-tip="จำนวนผู้ใช้ของอารมณ์นี้ ÷ ผู้ใช้ทั้งหมดที่บันทึกอารมณ์ × 100">i</i></th><th class="r">จำนวนบันทึก<i class="info" data-tip="จำนวนครั้งที่กดบันทึกอารมณ์นี้ทั้งหมด (1 คนบันทึกได้หลายครั้ง สูงสุด 1 ครั้ง / 5 นาที)">i</i></th></tr></thead>
           <tbody>
             <tr v-for="x in m.byMood" :key="x.key">
               <td><i class="dot" :style="{ background: MOODS[x.key].color }"></i>{{ MOODS[x.key].th }}</td>
@@ -74,7 +74,7 @@ function exportCsv() {
     <p v-if="list.error.value" class="banner err">{{ list.error.value }}</p>
     <div class="table-wrap" :class="{ loading: list.loading.value }">
       <table>
-        <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>อารมณ์</th><th>บันทึกเพิ่มเติม</th></tr></thead>
+        <thead><tr><th>เวลา<i class="info" data-tip="เวลาที่ผู้ใช้กดบันทึก (เวลาไทย)">i</i></th><th>ผู้ใช้</th><th>อารมณ์</th><th>บันทึกเพิ่มเติม</th></tr></thead>
         <tbody>
           <tr v-for="r in list.rows.value" :key="r.mood_id">
             <td class="muted" style="white-space:nowrap">{{ when(r.recorded_at) }}</td>

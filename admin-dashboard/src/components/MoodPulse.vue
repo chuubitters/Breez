@@ -25,10 +25,10 @@ async function copy(text, i) {
   <div v-else class="pulse">
     <div class="pulse-head">
       <div>
-        <div class="pulse-value">{{ m.tensePct }}<small>%</small></div>
+        <div class="pulse-value" :data-tip="`(เครียด + โกรธ) ÷ ผู้ใช้ที่บันทึกอารมณ์ × 100\n= ${m.tense} ÷ ${m.people} คน\nนับจากอารมณ์ล่าสุดของแต่ละคน`">{{ m.tensePct }}<small>%</small></div>
         <div class="muted small">ของผู้ใช้ทั้งหมด {{ m.people }} คน รู้สึกเครียดหรือโกรธ</div>
       </div>
-      <span v-if="diff !== null" class="pulse-diff" :class="diff > 0 ? 'down' : 'up'">
+      <span v-if="diff !== null" class="pulse-diff" :class="diff > 0 ? 'down' : 'up'" :data-tip="`ช่วงนี้ ${m.tensePct}% − ช่วงก่อนหน้า ${prev.tensePct}% = ${diff > 0 ? '+' : ''}${diff} จุดเปอร์เซ็นต์`">
         {{ diff > 0 ? 'เพิ่มขึ้น' : diff < 0 ? 'ลดลง' : 'คงที่' }} {{ Math.abs(diff) }} จุดเปอร์เซ็นต์ เทียบกับช่วงก่อนหน้า
       </span>
     </div>
