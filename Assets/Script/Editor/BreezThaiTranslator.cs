@@ -92,7 +92,6 @@ public static class BreezThaiTranslator
     {
         int c = 0;
         foreach (var b in root.GetComponentsInChildren<BreathStatusUI>(true))
-            if (b.prefix == "status : ") { Undo.RecordObject(b, "Thai text"); b.prefix = "สถานะ : "; Dirty(b); c++; }
         foreach (var a in root.GetComponentsInChildren<AccountActions>(true))
             if (a.greetingFormat == "Hi, {0}") { Undo.RecordObject(a, "Thai text"); a.greetingFormat = "สวัสดี {0}"; Dirty(a); c++; }
         foreach (var g in root.GetComponentsInChildren<CalmFlowGame>(true))

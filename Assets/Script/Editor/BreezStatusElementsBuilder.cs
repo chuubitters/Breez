@@ -66,8 +66,7 @@ public static class BreezStatusElementsBuilder
         bs.label = label;
         bs.background = bg;
         bs.levelFill = fill;
-        if (!thai) { bs.inhaleText = "Inhale"; bs.exhaleText = "Exhale"; }
-        label.text = bs.prefix + "<b>" + bs.inhaleText + "</b>";
+        label.text = "<b>ยังไม่ได้เป่า</b>";
         SavePrefab(breath, BreathPrefab);
 
         // ---------------- GadgetStatus ----------------

@@ -15,7 +15,12 @@ public class BreezTransition : MonoBehaviour
     bool busy;
 
     /// <param name="instant">ปิดจอทันที (เช่น ข้ามหน้า Login ตอนเปิดแอป)</param>
-    public static void Load(string scene, bool instant = false) => Ensure().Begin(() => SceneManager.LoadScene(scene), instant);
+    public static void Load(string scene, bool instant = false)
+    {
+        void Go() => Ensure().Begin(() => SceneManager.LoadScene(scene), instant);
+        if (GadgetGate.ShouldAsk(scene)) GadgetGate.Show(Go);      // เกมที่ต้องเป่า แต่ยังไม่ได้ต่อเครื่อง
+        else Go();
+    }
     public static void Load(int index) => Ensure().Begin(() => SceneManager.LoadScene(index), false);
 
     static BreezTransition Ensure()

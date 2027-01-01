@@ -23,9 +23,8 @@ public class BreathStatusUI : MonoBehaviour
 
     [Header("Text")]
     public TMP_Text label;
-    public string prefix = "สถานะ : ";
-    public string inhaleText = "หายใจเข้า";
-    public string exhaleText = "หายใจออก";
+    // บอกเฉพาะสิ่งที่เซนเซอร์รู้จริง (เป่า / ไม่เป่า) จะได้ไม่ขัดกับจังหวะ "กลั้น" ที่เกมบอก
+    const string BlowText = "กำลังเป่า", IdleText = "ยังไม่ได้เป่า", OfflineText = "ยังไม่ได้ต่อเครื่อง";
 
     [Header("Look (ไม่บังคับ)")]
     public Image background;
@@ -33,6 +32,7 @@ public class BreathStatusUI : MonoBehaviour
     public Color exhaleColor = new Color32(232, 243, 250, 255);
     [Tooltip("แถบแสดงแรงเป่า (Image แบบ Filled) ไม่ใส่ก็ได้")]
     public Image levelFill;
+    public Color offlineColor = new Color32(0xFC, 0xE3, 0xE8, 255);
     public float pulseScale = 1.05f;
 
     /// <summary>true = กำลังหายใจออก (เป่าอยู่)</summary>
@@ -43,6 +43,7 @@ public class BreathStatusUI : MonoBehaviour
     float pendingSince;
     float pulse;
     float shownLevel;
+    bool online;
 
     void Awake()
     {
@@ -53,6 +54,8 @@ public class BreathStatusUI : MonoBehaviour
     void Update()
     {
         if (breathReceiver == null) breathReceiver = FindObjectOfType<BreathReceiver>();
+
+        if (online != GadgetGate.Connected) Render();
 
         int level = Level;
         bool arrow = arrowKeyAlsoExhales && Input.GetKey(KeyCode.UpArrow);
@@ -87,7 +90,8 @@ public class BreathStatusUI : MonoBehaviour
 
     void Render()
     {
-        if (label != null) label.text = prefix + "<b>" + (IsExhaling ? exhaleText : inhaleText) + "</b>";
-        if (background != null) background.color = IsExhaling ? exhaleColor : inhaleColor;
+        online = GadgetGate.Connected;
+        if (label != null) label.text = "<b>" + (IsExhaling ? BlowText : online ? IdleText : OfflineText) + "</b>";
+        if (background != null) background.color = IsExhaling ? exhaleColor : online ? inhaleColor : offlineColor;
     }
 }

@@ -242,7 +242,7 @@ public class GadgetSettingsScreen : MonoBehaviour
 
     void UpdateStatus()
     {
-        bool connected = DeviceService.StatusNow == "connected" || DeviceService.ServerSaysConnected;
+        bool connected = GadgetGate.Connected;      // สถานะจริงตอนนี้ (ตรงกับหน้าเตือนก่อนเข้าเกม)
         if (statusText != null) statusText.text = connected ? "เชื่อมต่ออยู่" : "ยังไม่เชื่อมต่อ";
         if (statusDot != null) statusDot.color = connected ? connectedColor : disconnectedColor;
 
