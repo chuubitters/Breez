@@ -1,7 +1,8 @@
 /*
   Breez — Breath Gadget (ESP32-C3 Super Mini + KY-037 + จอกลม GC9A01 1.28")
   ----------------------------------------------------------------
-  1) ส่งแรงเป่า 0-100 ให้เกม Unity ผ่าน USB (เหมือนเดิม)
+  1) ส่งแรงเป่า 0-100 ให้เกม Unity ผ่าน USB (เหมือนเดิม) และผ่าน Bluetooth LE (เล่นบน iPhone)
+       BLE ใช้ Nordic UART Service: ข้อความ/คำสั่งชุดเดียวกับ USB ทุกบรรทัด ชื่อเครื่อง "Breez"
   2) Quick Session: ฝึกหายใจ 4-7-8 บนตัวเครื่องได้เลย ไม่ต้องเปิดแอป
        หายใจเข้า 4 วิ -> กลั้น 7 วิ -> หายใจออก (เป่า) 8 วิ  x 4 รอบ
        กดปุ่ม BOOT บนบอร์ด (หรือปุ่มที่ต่อเพิ่ม) = เริ่ม / หยุด
@@ -46,10 +47,14 @@
       Board = "ESP32C3 Dev Module" (หรือ "Nologo ESP32C3 Super Mini")
       USB CDC On Boot = Enabled
       Library: "GFX Library for Arduino" (Arduino_GFX โดย moononournation)
+               "NimBLE-Arduino" (โดย h2zero) เวอร์ชัน 2.x (เช่น 2.6.1)
+      ถ้าขึ้น "Sketch too big" => Tools > Partition Scheme = "Huge APP (3MB No OTA)"
 */
 
 #include <Preferences.h>
 #include <Arduino_GFX_Library.h>
+#include <NimBLEDevice.h>
+#include <stdarg.h>
 #include "breez_ui.h"
 
 // ---------------- ขา ----------------
@@ -201,7 +206,7 @@ void sendLogs()
   for (int i = 0; i < qsCount; i++)
   {
     const QsLog &q = qsLogs[i];
-    Serial.printf("QS:LOG,%lu,%d,%d,%d,%lu\n", (unsigned long)q.id, q.rounds, q.secs, q.blow, (unsigned long)q.epoch);
+    outf("QS:LOG,%lu,%d,%d,%d,%lu\n", (unsigned long)q.id, q.rounds, q.secs, q.blow, (unsigned long)q.epoch);
   }
 }
 
@@ -253,12 +258,12 @@ void startSession()
   exhaleMs = blowMs = 0;
   sessionAt = millis();
   enter(ST_READY);
-  Serial.println("QS:START");
+  out("QS:START\n");
 }
 
 void stopSession()
 {
-  Serial.println("QS:STOP");
+  out("QS:STOP\n");
   enter(ST_STOPPED);
 }
 
@@ -364,6 +369,78 @@ void drawCurrent(uint32_t now)
   }
 }
 
+// ---------------- Bluetooth LE (Nordic UART Service) ----------------
+// iPhone (เกม Breez) เชื่อมต่อเอง => ได้ข้อความชุดเดียวกับ USB
+#define NUS_SERVICE "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
+#define NUS_RX      "6E400002-B5A3-F393-E0A9-E50E24DCCA9E"   // เกม -> บอร์ด (write)
+#define NUS_TX      "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"   // บอร์ด -> เกม (notify)
+const char *BLE_NAME = "Breez";
+
+NimBLEServer *bleServer = nullptr;
+NimBLECharacteristic *bleTx = nullptr;
+QueueHandle_t bleRxQueue = nullptr;     // ไบต์ที่เกมเขียนมา (รับใน task ของ BLE => ส่งต่อให้ loop)
+bool bleConnected = false;
+String bleLine;
+
+class RxCallbacks : public NimBLECharacteristicCallbacks
+{
+  void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &info) override
+  {
+    NimBLEAttValue v = c->getValue();
+    for (size_t i = 0; i < v.length(); i++) xQueueSend(bleRxQueue, (const char *)v.data() + i, 0);
+  }
+};
+
+void bleBegin()
+{
+  bleRxQueue = xQueueCreate(256, 1);
+  NimBLEDevice::init(BLE_NAME);
+  NimBLEDevice::setPower(3);              // dBm: พอสำหรับระยะในห้อง ประหยัดแบต
+  bleServer = NimBLEDevice::createServer();
+  NimBLEService *svc = bleServer->createService(NUS_SERVICE);
+  bleTx = svc->createCharacteristic(NUS_TX, NIMBLE_PROPERTY::NOTIFY);
+  NimBLECharacteristic *rx = svc->createCharacteristic(NUS_RX, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
+  rx->setCallbacks(new RxCallbacks());
+  svc->start();
+  NimBLEAdvertising *adv = NimBLEDevice::getAdvertising();
+  adv->addServiceUUID(NUS_SERVICE);
+  adv->setName(BLE_NAME);
+  adv->start();
+}
+
+// เช็กการเชื่อมต่อ + เปิดประกาศตัวใหม่เมื่อหลุด
+void bleUpdate()
+{
+  bool now = bleServer && bleServer->getConnectedCount() > 0;
+  if (now == bleConnected) return;
+  bleConnected = now;
+  Serial.println(now ? "# ble connected" : "# ble disconnected");
+  if (!now) NimBLEDevice::startAdvertising();
+}
+
+// ส่ง 1 บรรทัด (ต้องมี \n) ไปทั้ง USB และ BLE  — BLE ส่งทีละ 20 ไบต์ เกมต่อบรรทัดเอง
+void out(const char *s)
+{
+  Serial.print(s);
+  if (!bleConnected || bleTx == nullptr) return;
+  size_t n = strlen(s);
+  for (size_t i = 0; i < n; i += 20)
+  {
+    bleTx->setValue((const uint8_t *)s + i, min((size_t)20, n - i));
+    bleTx->notify();
+  }
+}
+
+void outf(const char *fmt, ...)
+{
+  char b[96];
+  va_list a;
+  va_start(a, fmt);
+  vsnprintf(b, sizeof b, fmt, a);
+  va_end(a);
+  out(b);
+}
+
 // ---------------- Serial ----------------
 void handleLine(String line)
 {
@@ -409,18 +486,21 @@ void handleLine(String line)
   }
 }
 
+void feedChar(char c, String &buf)
+{
+  if (c == '\n' || c == '\r')
+  {
+    if (buf.length()) handleLine(buf);
+    buf = "";
+  }
+  else if (buf.length() < 64) buf += c;
+}
+
 void readCommands()
 {
-  while (Serial.available())
-  {
-    char c = Serial.read();
-    if (c == '\n' || c == '\r')
-    {
-      if (rxLine.length()) handleLine(rxLine);
-      rxLine = "";
-    }
-    else if (rxLine.length() < 64) rxLine += c;
-  }
+  while (Serial.available()) feedChar(Serial.read(), rxLine);
+  char c;
+  while (bleRxQueue && xQueueReceive(bleRxQueue, &c, 0) == pdTRUE) feedChar(c, bleLine);
 }
 
 int readBatteryPercent()
@@ -452,6 +532,8 @@ void setup()
   displayOk = gfx->begin(TFT_SPI_HZ);
   if (displayOk) gfx->fillScreen(0xFFFF);
 
+  bleBegin();
+
   delay(300);
   enter(ST_CAL);
   calibrate();
@@ -461,6 +543,7 @@ void setup()
 
 void loop()
 {
+  bleUpdate();
   readCommands();
   readButton();
 
@@ -497,7 +580,7 @@ void loop()
   if (now - lastSend >= (unsigned long)SEND_EVERY_MS)
   {
     lastSend = now;
-    Serial.println((int)(level + 0.5f));
+    outf("%d\n", (int)(level + 0.5f));
   }
   // ยังมีผลค้างส่ง => ส่งซ้ำทุก 20 วินาที (เกมที่เปิดอยู่จะบันทึกแล้วตอบ ACK)
   static unsigned long lastLogSend = 0;
@@ -509,6 +592,6 @@ void loop()
   if (BAT_PIN >= 0 && now - lastBat >= 30000)
   {
     lastBat = now;
-    Serial.printf("BAT:%d\n", readBatteryPercent());
+    outf("BAT:%d\n", readBatteryPercent());
   }
 }
