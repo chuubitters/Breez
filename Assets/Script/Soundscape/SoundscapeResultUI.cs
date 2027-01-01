@@ -29,9 +29,9 @@ public class SoundscapeResultUI : MonoBehaviour
         if (timeText != null)
             timeText.text = string.Format("{0:00}:{1:00}<size=40%>  {2}</size>", total / 60, total % 60, minuteUnit);
         if (cyclesText != null)
-            cyclesText.text = cycles + "<size=40%>  " + cycleUnit + "</size>";
+            cyclesText.text = cycles + "<size=54%>  " + cycleUnit + "</size>";
         if (exhaleText != null)
-            exhaleText.text = Mathf.RoundToInt(exhaleSeconds) + "<size=40%>  " + secondUnit + "</size>";
+            exhaleText.text = Mathf.RoundToInt(exhaleSeconds) + "<size=54%>  " + secondUnit + "</size>";
         if (noteText != null)
             noteText.text = saved ? "บันทึกลงประวัติการเล่นแล้ว" : "ฝึกสั้นเกินไป จึงยังไม่บันทึกลงประวัติ";
         t = 0f;

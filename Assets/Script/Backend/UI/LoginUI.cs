@@ -39,7 +39,7 @@ public class LoginUI : MonoBehaviour
     {
         if (skipIfLoggedIn && BreezBackend.Instance.IsLoggedIn)
         {
-            GoNext();
+            if (!string.IsNullOrEmpty(nextScene)) BreezTransition.Load(nextScene, instant: true);
             return;
         }
 
@@ -106,7 +106,7 @@ public class LoginUI : MonoBehaviour
 
     void GoNext()
     {
-        if (!string.IsNullOrEmpty(nextScene)) SceneManager.LoadScene(nextScene);
+        if (!string.IsNullOrEmpty(nextScene)) BreezTransition.Load(nextScene);
     }
 
     void SetBusy(bool value)

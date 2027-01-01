@@ -56,7 +56,7 @@ public class GadgetStatusUI : MonoBehaviour
             btn.onClick.AddListener(() =>
             {
                 ReturnScene = SceneManager.GetActiveScene().name;   // ตั้งค่าเสร็จแล้วกลับมาหน้านี้
-                SceneManager.LoadScene(openSceneOnClick);
+                BreezTransition.Load(openSceneOnClick);
             });
 
         DeviceService.Updated += OnDeviceUpdated;

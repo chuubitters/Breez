@@ -105,6 +105,7 @@ public class DailyHistoryPanel : MonoBehaviour
 
     public void Open(DateTime day, View view)
     {
+        transform.SetAsLastSibling();      // อยู่เหนือปุ่มกลับ
         if (panel != null) panel.SetActive(true);
         CurrentView = view;
         ApplyView();
@@ -167,35 +168,6 @@ public class DailyHistoryPanel : MonoBehaviour
             SetStatus(WeekSummary());
             Render();
         });
-    }
-
-    /// <summary>สรุปของวัน: "อารมณ์ มีความสุข · เล่น Calm Flow ×2, Soundscape"</summary>
-    string DaySummary(DateTime d)
-    {
-        if (data == null) return "";
-        string iso = BreezText.Iso(d);
-        var moodNames = new List<string>();
-        if (CurrentView != View.Plays && data.moods != null)
-            foreach (var m in data.moods)
-                if (m.date == iso) { string n = BreezText.Mood(m.mood); if (!moodNames.Contains(n)) moodNames.Add(n); }
-        var modes = new List<string>();
-        var counts = new Dictionary<string, int>();
-        if (CurrentView != View.Moods && data.sessions != null)
-            foreach (var s in data.sessions)
-                if (s.date == iso)
-                {
-                    if (!counts.ContainsKey(s.mode)) { counts[s.mode] = 0; modes.Add(s.mode); }
-                    counts[s.mode]++;
-                }
-        var parts = new List<string>();
-        if (moodNames.Count > 0) parts.Add("อารมณ์ " + string.Join(", ", moodNames));
-        if (modes.Count > 0)
-        {
-            var list = new List<string>();
-            foreach (var m in modes) list.Add(counts[m] > 1 ? $"{m} ×{counts[m]}" : m);
-            parts.Add("เล่น " + string.Join(", ", list));
-        }
-        return string.Join("  ·  ", parts);
     }
 
     /// <summary>วันที่เลือกไม่มีข้อมูล => เลือกวันล่าสุดในสัปดาห์ที่มีข้อมูล (ตามมุมมองที่เปิด)</summary>
@@ -279,26 +251,21 @@ public class DailyHistoryPanel : MonoBehaviour
                 {
                     int plays = info != null ? info.sessions : 0;
                     if (CurrentView == View.Moods) c.count.text = hasMood ? BreezText.Mood(info.mood) : "";
-                    else if (CurrentView == View.Plays) c.count.text = plays > 0 ? $"เล่น {plays} ครั้ง" : "";
+                    else if (CurrentView == View.Plays) c.count.text = plays > 0 ? $"{plays} ครั้ง" : "";
                     else c.count.text = plays > 0 ? $"{plays} ครั้ง" : hasMood ? BreezText.Mood(info.mood) : "";
-                    c.count.enableAutoSizing = true;
-                    c.count.fontSizeMin = 14;
-                    c.count.fontSizeMax = Mathf.Max(c.count.fontSizeMax, 20);
                 }
                 if (c.button != null) c.button.interactable = !future;
             }
 
         if (dayTitleText != null)
         {
-            string sum = DaySummary(selected);
-            dayTitleText.text = BreezText.LongDate(selected) + (string.IsNullOrEmpty(sum) ? "" : $"  <size=72%><color=#7A8A7E>{sum}</color></size>");
+            dayTitleText.text = BreezText.LongDate(selected);
             dayTitleText.richText = true;
             dayTitleText.overflowMode = TMPro.TextOverflowModes.Ellipsis;
         }
         if (dayTitleLabel != null)
         {
-            string sum = DaySummary(selected);
-            SetLabel(dayTitleLabel, BreezText.LongDate(selected) + (string.IsNullOrEmpty(sum) ? "" : $"   <size=72%><color=#7A8A7E>{sum}</color></size>"));
+            SetLabel(dayTitleLabel, BreezText.LongDate(selected));
         }
 
         foreach (var r in rows) if (r != null) Destroy(r);
@@ -344,7 +311,6 @@ public class DailyHistoryPanel : MonoBehaviour
             SetLabel(sessionEmptyLabel, $"ไม่มีการเล่นใน{dayWord}\nกดวันอื่นด้านบนเพื่อดูย้อนหลัง", textMuted);
             sessionEmptyLabel.transform.SetAsLastSibling();
         }
-        DumpTexts();
         if (moodContent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(moodContent);
         if (sessionContent != null) LayoutRebuilder.ForceRebuildLayoutImmediate(sessionContent);
     }
@@ -357,6 +323,7 @@ public class DailyHistoryPanel : MonoBehaviour
         if (layoutCached) return;
         layoutCached = true;
         Transform card = panel != null ? panel.transform.Find("Card") : null;
+        MobileLayout(card);
         if (titleText == null && card != null) titleText = FindText(card, "Title");
         if (moodHeader == null && card != null) moodHeader = FindText(card, "MoodHeader");
         if (playHeader == null && card != null) playHeader = FindText(card, "PlayHeader");
@@ -367,6 +334,61 @@ public class DailyHistoryPanel : MonoBehaviour
         if (moodList != null) { moodListPos = moodList.anchoredPosition; moodListSize = moodList.sizeDelta; }
         if (playList != null) { playListPos = playList.anchoredPosition; playListSize = playList.sizeDelta; }
         SwapStaticTexts();
+    }
+
+    // ขนาดสำหรับเล่นบนโทรศัพท์ (ตัวอักษรตาม BreezStyle, ปุ่มแตะง่าย)
+    void MobileLayout(Transform card)
+    {
+        if (card == null) return;
+        At(card, null, 0, 0, 1520, 980);
+        chipNormal = BreezStyle.Tile;
+        var img = card.GetComponent<Image>();
+        if (img != null) { img.sprite = BreezStyle.Rounded; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 64f / 48f; }
+        At(card, "Title", -704, 424, 700, 84, BreezStyle.Title);
+        At(card, "CloseButton", 690, 424, 92, 92);
+        At(card, "PrevWeek", -290, 330, 92, 92);
+        At(card, "NextWeek", 290, 330, 92, 92);
+        At(card, "PrevWeek/Arrow", 0, 0, 36, 36);
+        At(card, "NextWeek/Arrow", 0, 0, 36, 36);
+        At(card, "Range", 0, 330, 460, 56, BreezStyle.Body);
+        for (int i = 0; i < 7; i++)
+        {
+            string d = "Day" + i;
+            At(card, d, -612 + i * 204, 180, 192, 176);
+            At(card, d + "/Weekday", 0, 58, 180, 42, BreezStyle.Small);
+            At(card, d + "/Day", 0, 6, 180, 70, BreezStyle.Stat);
+            At(card, d + "/MoodDot", -74, 58, 22, 22);
+            At(card, d + "/Count", 0, -56, 180, 42, BreezStyle.Small);
+        }
+        At(card, "DayTitle", -704, 46, 760, 56, BreezStyle.Body);
+        At(card, "Status", 404, 46, 600, 44, BreezStyle.Small);
+        At(card, "MoodHeader", -704, -10, 300, 48, BreezStyle.Small);
+        At(card, "PlayHeader", -70, -10, 300, 48, BreezStyle.Small);
+        At(card, "MoodList", -404, -254, 600, 440);
+        At(card, "PlayList", 312, -254, 784, 440);
+        foreach (var t in new[] { moodEmpty, sessionEmpty })
+            if (t != null) { t.fontSize = BreezStyle.Small; t.rectTransform.sizeDelta = new Vector2(900, 100); }
+        RowHeight(moodTemplate, 124);
+        RowHeight(sessionTemplate, 156);
+    }
+
+    static void RowHeight(GameObject row, float h)
+    {
+        if (row == null) return;
+        var rt = (RectTransform)row.transform;
+        rt.sizeDelta = new Vector2(rt.sizeDelta.x, h);
+        var le = row.GetComponent<LayoutElement>();
+        if (le != null) le.preferredHeight = h;
+    }
+
+    static void At(Transform card, string path, float x, float y, float w, float h, float font = 0f)
+    {
+        var rt = (path == null ? card : card.Find(path)) as RectTransform;
+        if (rt == null) return;
+        rt.anchoredPosition = new Vector2(x, y);
+        rt.sizeDelta = new Vector2(w, h);
+        var t = font > 0f ? rt.GetComponent<TMP_Text>() : null;
+        if (t != null) { t.enableAutoSizing = false; t.fontSize = font; }
     }
 
     void ApplyView()
@@ -432,9 +454,9 @@ public class DailyHistoryPanel : MonoBehaviour
 
         string th = BreezText.Mood(m.mood), en = Capitalize(m.mood);
         string name = string.Equals(th, en, StringComparison.OrdinalIgnoreCase) ? th : $"{th}  <color=#8A948B><size=75%>{en}</size></color>";
-        Label(go.transform, "MoodName", "อารมณ์: " + name, 28, textNormal, 100, 15, 760, 40, left: true, bold: true);
+        Label(go.transform, "MoodName", name, BreezStyle.Body, textNormal, 100, 24, 900, 50, left: true, bold: true);
         string sub = $"บันทึกเวลา {m.time} น." + (string.IsNullOrEmpty(m.note) ? "" : $"  ·  \"{m.note}\"");
-        Label(go.transform, "MoodInfo", sub, 20, textMuted, 100, -19, 900, 30, left: true);
+        Label(go.transform, "MoodInfo", sub, BreezStyle.Small, textMuted, 100, -24, 1200, 42, left: true);
     }
 
     void AddSessionRow(SummarySession s)
@@ -445,14 +467,14 @@ public class DailyHistoryPanel : MonoBehaviour
         rows.Add(go);
         HideTemplateTexts(go);
 
-        Label(go.transform, "ModeName", $"{ModeIcon(s.mode)} {s.mode}", 28, textNormal, 24, 30, 760, 40, left: true, bold: true);
-        Label(go.transform, "PlayInfo", $"เล่นเวลา {s.time} น.  ·  ใช้เวลา {BreezText.Clock(s.duration)} นาที", 20, textNormal, 24, -2, 900, 30, left: true);
+        Label(go.transform, "ModeName", $"{ModeIcon(s.mode)} {s.mode}", BreezStyle.Body, textNormal, 28, 44, 900, 50, left: true, bold: true);
+        Label(go.transform, "PlayInfo", $"เล่นเวลา {s.time} น.  ·  ใช้เวลา {BreezText.Clock(s.duration)} นาที", BreezStyle.Small, textNormal, 28, 0, 1100, 42, left: true);
         string result = BreezText.SessionResultFull(s);
-        if (!string.IsNullOrEmpty(result)) Label(go.transform, "PlayResult", result, 20, textMuted, 24, -32, 900, 30, left: true);
+        if (!string.IsNullOrEmpty(result)) Label(go.transform, "PlayResult", result, BreezStyle.Small, textMuted, 28, -42, 1100, 42, left: true);
 
         bool scored = s.score > 0;
-        Label(go.transform, "ScoreValue", scored ? s.score.ToString() : "-", 40, scored ? textNormal : textMuted, -28, 10, 160, 50, left: false, bold: true, anchorRight: true);
-        Label(go.transform, "ScoreCaption", scored ? "คะแนน" : "ไม่มีคะแนน", 18, textMuted, -28, -28, 160, 26, left: false, anchorRight: true);
+        Label(go.transform, "ScoreValue", scored ? s.score.ToString() : "-", BreezStyle.Heading, scored ? textNormal : textMuted, -32, 20, 200, 60, left: false, bold: true, anchorRight: true);
+        Label(go.transform, "ScoreCaption", scored ? "คะแนน" : "ไม่มีคะแนน", BreezStyle.Small, textMuted, -32, -30, 200, 42, left: false, anchorRight: true);
     }
 
     // -----------------------------------------------------------------
@@ -462,8 +484,6 @@ public class DailyHistoryPanel : MonoBehaviour
     [Header("ข้อความแบบธรรมดา (ไม่ใส่ก็ได้ จะใช้ฟอนต์ของ TMP)")]
     public Font legacyFont;
     public Font legacyBoldFont;
-    [Tooltip("พิมพ์ข้อมูลข้อความลง Console ตอนเปิดหน้า (ช่วยหาปัญหา)")]
-    public bool logTextDebug = true;
 
     Font RegularFont => legacyFont != null ? legacyFont : (legacyFont = FontFrom(statusText) ?? FontFrom(moodEmpty) ?? FontFrom(sessionEmpty));
     Font BoldFont => legacyBoldFont != null ? legacyBoldFont : (legacyBoldFont = FontFrom(titleText) ?? RegularFont);
@@ -564,23 +584,8 @@ public class DailyHistoryPanel : MonoBehaviour
         {
             var lbl = closeButton.GetComponentInChildren<TMP_Text>(true);
             var t = Swap(lbl, true);
-            if (t != null) { t.fontSize = 30; SetLabel(t, "X"); }
+            if (t != null) { t.fontSize = Mathf.RoundToInt(BreezStyle.Body); SetLabel(t, "X"); }
         }
-    }
-
-    void DumpTexts()
-    {
-        if (!logTextDebug || panel == null) return;
-        var sb = new System.Text.StringBuilder("[Breez][History] texts:\n");
-        foreach (var t in panel.GetComponentsInChildren<TMP_Text>(true))
-        {
-            t.ForceMeshUpdate();
-            sb.AppendLine($"TMP {t.name} active={t.isActiveAndEnabled} font={(t.font != null ? t.font.name : "null")} size={t.fontSize} color={t.color} alpha={t.canvasRenderer.GetInheritedAlpha():0.##} chars={t.textInfo.characterCount} text=\"{t.text}\"");
-        }
-        foreach (var t in panel.GetComponentsInChildren<Text>(true))
-            sb.AppendLine($"UI {t.name} active={t.isActiveAndEnabled} font={(t.font != null ? t.font.name : "null")} size={t.fontSize} color={t.color} text=\"{t.text}\"");
-        Debug.Log(sb.ToString());
-        logTextDebug = false;
     }
 
     static string Capitalize(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1).ToLowerInvariant();
