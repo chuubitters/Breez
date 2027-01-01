@@ -34,7 +34,6 @@ public static class BreezGadgetSceneBuilder
     static bool thai;
     static Sprite rounded, circle, flower, arrow;
 
-    [MenuItem("Breez/Create Gadget Setting Scene")]
     public static void Create()
     {
         if (File.Exists(ScenePath) &&

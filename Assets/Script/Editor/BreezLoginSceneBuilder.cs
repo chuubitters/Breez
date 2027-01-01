@@ -25,7 +25,6 @@ public static class BreezLoginSceneBuilder
     static readonly Color Green = new Color32(107, 152, 97, 255);
     static readonly Color SoftGreen = new Color32(237, 244, 231, 255);
 
-    [MenuItem("Breez/Create Login Scene")]
     public static void CreateLoginScene()
     {
         if (File.Exists(ScenePath) &&
@@ -117,7 +116,6 @@ public static class BreezLoginSceneBuilder
             "Press Play to test sign up / sign in.", "OK");
     }
 
-    [MenuItem("Breez/Add Account Actions To Open Scene")]
     public static void AddAccountActions()
     {
         var existing = Object.FindObjectOfType<AccountActions>();
@@ -129,7 +127,6 @@ public static class BreezLoginSceneBuilder
         EditorSceneManager.MarkSceneDirty(go.scene);
     }
 
-    [MenuItem("Breez/Sign Out (clear saved login)")]
     public static void ClearSavedLogin()
     {
         PlayerPrefs.DeleteKey("breez.session");

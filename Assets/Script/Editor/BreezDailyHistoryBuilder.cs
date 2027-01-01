@@ -29,7 +29,6 @@ public static class BreezDailyHistoryBuilder
     static TMP_FontAsset regular, bold;
     static Sprite pill, card, circle;
 
-    [MenuItem("Breez/Add Daily History To Mood Tracking")]
     public static void AddMenu()
     {
         if (!File.Exists(ScenePath)) { EditorUtility.DisplayDialog("Breez", "ไม่พบ " + ScenePath + "\nสร้างด้วย Breez > Create Mood Tracking Scene ก่อน", "OK"); return; }

@@ -32,6 +32,15 @@ public class FloatingUI : MonoBehaviour
 
         // ทำให้แต่ละ element เริ่ม animation ไม่พร้อมกัน
         randomOffset = Random.Range(0f, 10f);
+        started = true;
+    }
+
+    bool started;
+
+    /// <summary>เลื่อนจุดตั้งต้น (BreezScreenFit เรียกเมื่อขนาดจอเปลี่ยนระหว่างเล่น)</summary>
+    public void MoveBase(Vector2 delta)
+    {
+        if (started) startPosition += delta;
     }
 
     void Update()

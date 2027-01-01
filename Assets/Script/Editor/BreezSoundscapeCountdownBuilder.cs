@@ -41,7 +41,6 @@ public static class BreezSoundscapeCountdownBuilder
         public bool hasTitle, hasBack, hasGadget, hasEnd;
     }
 
-    [MenuItem("Breez/Restyle Soundscape Countdown")]
     public static void Restyle()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

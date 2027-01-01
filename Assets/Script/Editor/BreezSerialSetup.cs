@@ -20,7 +20,6 @@ public static class BreezSerialSetup
         "Assets/Scenes/Rainy Forest.unity", "Assets/Scenes/GadgetSetting.unity",
     };
 
-    [MenuItem("Breez/Configure Serial for ESP32")]
     public static void Configure()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -75,7 +74,6 @@ public static class BreezSerialSetup
             "OK");
     }
 
-    [MenuItem("Breez/Show Serial Ports")]
     public static void ShowPorts()
     {
         var ports = SerialPortAutoSelect.ListCandidatePorts();

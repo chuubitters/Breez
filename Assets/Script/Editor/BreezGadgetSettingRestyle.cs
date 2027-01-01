@@ -26,7 +26,6 @@ public static class BreezGadgetSettingRestyle
     static TMP_FontAsset regular, bold;
     static Sprite card, circle, pill, ring;
 
-    [MenuItem("Breez/Restyle Gadget Setting")]
     public static void Run()
     {
         if (!File.Exists(ScenePath)) { EditorUtility.DisplayDialog("Breez", "ไม่พบ " + ScenePath, "OK"); return; }

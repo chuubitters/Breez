@@ -61,10 +61,20 @@ public class BreezAudio : MonoBehaviour
         return inst;
     }
 
+#if UNITY_IOS && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")] static extern void BreezAudio_UsePlayback();
+#else
+    static void BreezAudio_UsePlayback() { }
+#endif
+
+    // กลับเข้าแอป (หลังสายเรียกเข้า / สลับแอป) => iOS อาจคืนค่าเดิม จึงตั้งใหม่ทุกครั้ง
+    void OnApplicationFocus(bool focus) { if (focus) BreezAudio_UsePlayback(); }
+
     void Awake()
     {
         if (inst != null && inst != this) { Destroy(gameObject); return; }
         inst = this;
+        BreezAudio_UsePlayback();      // iPhone: มีเสียงแม้เปิดสวิตช์ปิดเสียง
         bank = Resources.Load<BreezSoundBank>(BankPath);
         musicA = NewSource(true); musicB = NewSource(true);
         for (int i = 0; i < 10; i++) pool.Add(NewSource(false));

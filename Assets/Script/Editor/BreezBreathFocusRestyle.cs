@@ -30,7 +30,6 @@ public static class BreezBreathFocusRestyle
     static TMP_FontAsset regular, bold;
     static Sprite pill, card, arrow;
 
-    [MenuItem("Breez/Restyle Breathe & Focus")]
     public static void Restyle() => Build(false);
 
     public static void Build(bool silent)

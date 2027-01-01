@@ -27,6 +27,7 @@ public static class BreezIOSBuild
         var proj = new PBXProject();
         proj.ReadFromFile(projPath);
         proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "CoreBluetooth.framework", false);
+        proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "AVFoundation.framework", false);
         proj.WriteToFile(projPath);
     }
 }

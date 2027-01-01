@@ -44,7 +44,6 @@ public static class BreezBreathFocusBee
         return types;
     }
 
-    [MenuItem("Breez/Breathe & Focus: ผึ้งเก็บดอกไม้")]
     public static void Run()
     {
         if (!File.Exists(ScenePath)) { EditorUtility.DisplayDialog("Breez", "ไม่พบ " + ScenePath, "OK"); return; }

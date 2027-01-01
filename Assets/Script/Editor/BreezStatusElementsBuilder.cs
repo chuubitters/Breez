@@ -28,7 +28,6 @@ public static class BreezStatusElementsBuilder
     static readonly Color Ink = new Color32(34, 34, 34, 255);
     static readonly Color Grey = new Color32(85, 85, 85, 255);
 
-    [MenuItem("Breez/Create Status Elements")]
     public static void CreatePrefabs() => CreatePrefabs(true);
 
     internal static void CreatePrefabs(bool showDialog)
@@ -120,13 +119,10 @@ public static class BreezStatusElementsBuilder
     }
 
     // ---------------------------------------------------------------
-    [MenuItem("Breez/Add Breath Status To Open Scene")]
     public static void AddBreathToScene() => Select(AddToScene(BreathPrefab, bottom: true));
 
-    [MenuItem("Breez/Add Gadget Status To Open Scene")]
     public static void AddGadgetToScene() => Select(AddToScene(GadgetPrefab, bottom: false));
 
-    [MenuItem("Breez/Add Status Elements To Game Scenes")]
     public static void AddToGameScenes()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
