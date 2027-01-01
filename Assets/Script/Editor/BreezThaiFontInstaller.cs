@@ -37,7 +37,6 @@ public static class BreezThaiFontInstaller
     };
     const string OldLatinAsset = Folder + "/Montserrat SDF.asset";
 
-    [MenuItem("Breez/Install LINE Seed Font (ทั้งเกม)")]
     public static void InstallMenu()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

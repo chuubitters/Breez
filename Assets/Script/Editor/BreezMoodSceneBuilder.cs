@@ -46,7 +46,6 @@ public static class BreezMoodSceneBuilder
     static bool thai;
     static Sprite rounded, circle, flower, arrow;
 
-    [MenuItem("Breez/Create Mood Tracking Scene")]
     public static void Create()
     {
         if (File.Exists(ScenePath) &&

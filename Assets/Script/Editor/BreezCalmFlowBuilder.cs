@@ -42,7 +42,6 @@ public static class BreezCalmFlowBuilder
     static TMP_FontAsset regular, bold;
     static Sprite pill, card, circle, petal, leaf, glow;
 
-    [MenuItem("Breez/Create Calm Flow Scene")]
     public static void Create()
     {
         if (!File.Exists(TemplatePath)) { EditorUtility.DisplayDialog("Breez", "ไม่พบ " + TemplatePath + " (ใช้เป็นต้นแบบ)", "OK"); return; }

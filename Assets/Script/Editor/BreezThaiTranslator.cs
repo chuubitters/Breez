@@ -56,7 +56,6 @@ public static class BreezThaiTranslator
         new KeyValuePair<string, string>(" Second", " วินาที"),
     };
 
-    [MenuItem("Breez/Update Thai Text (ทั้งเกม)")]
     public static void TranslateProject()
     {
         if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

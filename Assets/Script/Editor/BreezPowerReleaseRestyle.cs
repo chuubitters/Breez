@@ -31,7 +31,6 @@ public static class BreezPowerReleaseRestyle
     static TMP_FontAsset thai, bold;
     static Sprite pill;
 
-    [MenuItem("Breez/Restyle Power Release")]
     public static void Restyle()
     {
         if (!File.Exists(ScenePath)) { EditorUtility.DisplayDialog("Breez", "ไม่พบ " + ScenePath, "OK"); return; }

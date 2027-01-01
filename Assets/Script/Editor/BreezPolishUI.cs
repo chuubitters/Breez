@@ -23,7 +23,6 @@ public static class BreezPolishUI
     /// <summary>จุดกึ่งกลางปุ่มกลับ วัดจากมุมซ้ายบนของจอ 1920x1080</summary>
     public static readonly Vector2 BackPos = new Vector2(216, -116);
 
-    [MenuItem("Breez/Polish UI (All Scenes)")]
     public static void Run()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

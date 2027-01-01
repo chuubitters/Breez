@@ -27,7 +27,6 @@ public static class BreezBreathPlayLayers
     static TMP_FontAsset regular, bold;
     static Sprite pill, card, arrow, flower;
 
-    [MenuItem("Breez/Fix Layers + How To Play (Breath Play)")]
     public static void Run()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

@@ -29,7 +29,6 @@ public static class BreezSoundscapeBuilder
     static readonly Color SeedColor = new Color32(0x7E, 0x9A, 0x80, 220);
 
     // ---------------------------------------------------------------
-    [MenuItem("Breez/Upgrade Rainy Forest Rain")]
     public static void UpgradeRain()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -66,7 +65,6 @@ public static class BreezSoundscapeBuilder
     }
 
     // ---------------------------------------------------------------
-    [MenuItem("Breez/Create Windy Mountain Scene")]
     public static void CreateWindy()
     {
         if (!File.Exists(RainyPath)) { EditorUtility.DisplayDialog("Breez", "Rainy Forest scene not found (it is used as the template).", "OK"); return; }

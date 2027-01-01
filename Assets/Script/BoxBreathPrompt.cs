@@ -34,9 +34,7 @@ public class BoxBreathPrompt : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 40;
         var scaler = go.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
+        BreezScreenFit.SetupScaler(scaler);
         var p = go.AddComponent<BoxBreathPrompt>();
         p.Build(font);
         go.SetActive(false);
