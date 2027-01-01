@@ -24,12 +24,13 @@ public static class BreezStyle
     // ---------------- สี ----------------
     public static readonly Color Ink = new Color32(0x4A, 0x4A, 0x4A, 255);
     public static readonly Color Muted = new Color32(0x77, 0x77, 0x77, 255);
-    public static readonly Color Green = new Color32(0x74, 0xA5, 0x4E, 255);        // ปุ่มหลัก
+    public static readonly Color Green = new Color32(0x64, 0x94, 0x40, 255);        // ปุ่มหลัก (ตัวหนังสือขาวอ่านชัด 3.5:1)
     public static readonly Color GreenDeep = new Color32(0x4F, 0x7A, 0x32, 255);
     public static readonly Color GreenSoft = new Color32(0xEA, 0xF3, 0xDF, 255);    // ปุ่มรอง
     public static readonly Color PinkSoft = new Color32(0xFC, 0xE3, 0xE8, 255);
     public static readonly Color PinkInk = new Color32(0xB0, 0x52, 0x6E, 255);
     public static readonly Color YellowSoft = new Color32(0xFD, 0xF4, 0xD6, 255);
+    public static readonly Color Dim = new Color(0.24f, 0.29f, 0.27f, 0.5f);        // ฉากหลังตอนมีการ์ดเปิด
     public static readonly Color Tile = new Color32(0xF7, 0xF8, 0xF3, 255);
 
     /// <summary>ขนาดเดิมในฉาก => ระดับมาตรฐานที่ใกล้ที่สุด</summary>
@@ -158,16 +159,21 @@ public static class BreezStyle
         return b;
     }
 
+    static TMP_FontAsset lastRegular, lastBold;
+
     /// <summary>ฟอนต์ของเกม (หาจากข้อความที่มีอยู่ในฉาก)</summary>
     public static void FindFonts(GameObject root, out TMP_FontAsset regular, out TMP_FontAsset bold)
     {
         regular = bold = null;
-        foreach (var t in root.GetComponentsInChildren<TMP_Text>(true))
+        if (root != null) foreach (var t in root.GetComponentsInChildren<TMP_Text>(true))
         {
             if (t.font == null) continue;
             if (t.font.name.Contains("Bold")) { if (bold == null) bold = t.font; }
             else if (regular == null) regular = t.font;
         }
+        // จำไว้ใช้กับหน้าที่สร้างตอนเล่น / ฉากที่ไม่มีครบทั้งสองแบบ
+        if (regular != null) lastRegular = regular; else regular = lastRegular;
+        if (bold != null) lastBold = bold; else bold = lastBold;
         if (regular == null) regular = bold;
         if (bold == null) bold = regular;
     }

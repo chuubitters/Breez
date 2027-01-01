@@ -74,7 +74,7 @@ public class GadgetStatusUI : MonoBehaviour
     public void Refresh()
     {
         var d = DeviceService.Current;
-        bool connected = DeviceService.StatusNow == "connected" || DeviceService.ServerSaysConnected;
+        bool connected = GadgetGate.Connected;      // สถานะจริงตอนนี้ (ตรงกับหน้าเตือนก่อนเข้าเกม)
         string name = d != null && !string.IsNullOrEmpty(d.device_name) ? d.device_name : defaultName;
 
         if (label != null) label.text = name + separator + (connected ? connectedText : disconnectedText);
