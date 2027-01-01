@@ -47,6 +47,7 @@ public static class DeviceService
     public static DeviceInfo Current { get; private set; }
     public static int? LastBattery { get; private set; }
     public static bool SerialConnected { get; private set; }
+    public static bool BleConnected { get; private set; }
     static float lastMessageTime = -999f;
 
     public static event Action<DeviceInfo> Updated;
@@ -54,7 +55,7 @@ public static class DeviceService
     /// <summary>ได้รับข้อมูลจาก ESP32 ภายใน 10 วินาทีล่าสุด</summary>
     public static bool IsReceiving => Time.realtimeSinceStartup - lastMessageTime < 10f;
 
-    public static string StatusNow => (SerialConnected || IsReceiving) ? "connected" : "disconnected";
+    public static string StatusNow => (SerialConnected || BleConnected || IsReceiving) ? "connected" : "disconnected";
 
     // ---------- ส่งข้อมูลไปที่ ESP32 (ผ่าน Ardity SerialController) ----------
     static GameObject serialObject;
@@ -62,11 +63,12 @@ public static class DeviceService
     /// <summary>BreathReceiver เรียกเพื่อบอกว่า SerialController อยู่ที่ GameObject ไหน</summary>
     public static void RegisterSerial(GameObject go) => serialObject = go;
 
-    public static bool CanSendToGadget => serialObject != null && SerialConnected;
+    public static bool CanSendToGadget => BleConnected || (serialObject != null && SerialConnected);
 
     /// <summary>ส่ง 1 บรรทัดไปที่บอร์ด เช่น "NAME:Pim's Gadget"</summary>
     public static bool SendToGadget(string line)
     {
+        if (BleConnected && BleGadget.Send(line)) return true;   // iPhone: ส่งทาง Bluetooth
         if (serialObject == null) return false;
         serialObject.SendMessage("SendSerialMessage", line, SendMessageOptions.DontRequireReceiver);
         return true;
@@ -95,6 +97,7 @@ public static class DeviceService
     public static void NotifyMessage() => lastMessageTime = Time.realtimeSinceStartup;
     public static void ReportBattery(int percent) => LastBattery = Mathf.Clamp(percent, 0, 100);
     public static void SetSerialConnected(bool connected) => SerialConnected = connected;
+    public static void SetBleConnected(bool connected) => BleConnected = connected;
 
     /// <summary>
     /// โหลด/สร้าง/อัปเดตอุปกรณ์ของผู้เล่น (ส่ง null = ไม่เปลี่ยนค่านั้น)

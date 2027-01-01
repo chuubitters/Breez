@@ -1,6 +1,7 @@
 using UnityEngine;
 
 // รับข้อมูลจาก ESP32 ผ่าน Ardity (SerialController จะเรียก OnMessageArrived / OnConnectionEvent)
+// หรือผ่าน Bluetooth LE บน iPhone (BleGadget เรียก OnMessageArrived ให้)
 // รูปแบบข้อความที่รองรับ:
 //   "57"       ค่าแรงเป่า 0-100 (เหมือนเดิม)
 //   "BAT:85"   ระดับแบตเตอรี่ % (ไม่บังคับ ใช้แสดงในหลังบ้าน)
@@ -102,7 +103,12 @@ public class BreathReceiver : MonoBehaviour
         DeviceService.SetSerialConnected(success);
         Debug.Log(success ? "Breath Gadget connected" : "Breath Gadget disconnected");
 
-        if (!success) return;
+        if (success) OnGadgetConnected();
+    }
+
+    /// <summary>บอร์ดเพิ่งเชื่อมต่อ (สาย USB หรือ Bluetooth) => ส่งชื่อ/ไอคอน/เวลาไปให้บอร์ด</summary>
+    public static void OnGadgetConnected()
+    {
         // ส่งชื่อ + ไอคอนให้บอร์ดแสดง (เหมือน AirPods ที่โชว์ชื่อเครื่อง)
         if (DeviceService.Current != null) DeviceService.PushIdentityToGadget();
         else DeviceService.Sync(done: _ => DeviceService.PushIdentityToGadget());
