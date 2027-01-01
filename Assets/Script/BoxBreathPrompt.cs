@@ -45,18 +45,18 @@ public class BoxBreathPrompt : MonoBehaviour
     {
         var round = RoundedSprite();
 
-        panel = Rect("Panel", transform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(640, 210));
+        panel = Rect("Panel", transform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(760, 236));
         var bg = panel.gameObject.AddComponent<Image>();
         bg.sprite = round; bg.type = Image.Type.Sliced; bg.color = new Color(1f, 1f, 1f, 0.9f); bg.raycastTarget = false;
 
-        circle = Rect("Count", panel, new Vector2(0.5f, 0.5f), new Vector2(-220, 14), new Vector2(140, 140));
+        circle = Rect("Count", panel, new Vector2(0.5f, 0.5f), new Vector2(-276, 0), new Vector2(150, 150));
         circleImg = circle.gameObject.AddComponent<Image>();
         circleImg.sprite = round; circleImg.type = Image.Type.Sliced; circleImg.color = CReady; circleImg.raycastTarget = false;
         number = Label("Number", circle, font, 84, Ink, Vector2.zero, new Vector2(140, 140), FontStyles.Bold);
 
-        title = Label("Title", panel, font, 56, Ink, new Vector2(70, 46), new Vector2(400, 70), FontStyles.Bold);
+        title = Label("Title", panel, font, BreezStyle.Title, Ink, new Vector2(88, 60), new Vector2(520, 80), FontStyles.Bold);
         title.alignment = TextAlignmentOptions.Left;
-        hint = Label("Hint", panel, font, 26, Muted, new Vector2(70, -6), new Vector2(400, 40), FontStyles.Normal);
+        hint = Label("Hint", panel, font, BreezStyle.Small, Muted, new Vector2(88, 2), new Vector2(520, 44), FontStyles.Normal);
         hint.alignment = TextAlignmentOptions.Left;
 
         string[] names = { "เข้า", "กลั้น", "ออก", "กลั้น" };
@@ -64,10 +64,10 @@ public class BoxBreathPrompt : MonoBehaviour
         chipBg = new Image[4];
         for (int i = 0; i < 4; i++)
         {
-            var c = Rect("Step" + i, panel, new Vector2(0.5f, 0.5f), new Vector2(-30 + i * 92, -62), new Vector2(84, 36));
+            var c = Rect("Step" + i, panel, new Vector2(0.5f, 0.5f), new Vector2(-116 + i * 120, -66), new Vector2(110, 50));
             chipBg[i] = c.gameObject.AddComponent<Image>();
             chipBg[i].sprite = round; chipBg[i].type = Image.Type.Sliced; chipBg[i].raycastTarget = false;
-            chips[i] = Label("Text", c, font, 22, Ink, Vector2.zero, new Vector2(84, 36), FontStyles.Normal);
+            chips[i] = Label("Text", c, font, BreezStyle.Small, Ink, Vector2.zero, new Vector2(110, 50), FontStyles.Normal);
             chips[i].text = names[i];
         }
         SetPhase(FlowerSpawner.BoxPhase.Ready);

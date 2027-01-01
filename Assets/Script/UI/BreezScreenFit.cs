@@ -36,6 +36,7 @@ public class BreezScreenFit : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;      // เล่นด้วยลมหายใจ ไม่ได้แตะจอ => กันจอดับเอง
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         FitScene(SceneManager.GetActiveScene());
@@ -52,7 +53,12 @@ public class BreezScreenFit : MonoBehaviour
             {
                 var c = scaler.GetComponent<Canvas>();
                 if (c == null || !c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
-                if (scaler.GetComponent<BreezScreenFit>() == null) scaler.gameObject.AddComponent<BreezScreenFit>();
+                if (scaler.GetComponent<BreezScreenFit>() != null) continue;
+                scaler.gameObject.AddComponent<BreezScreenFit>();
+                BreezMobileTheme.Apply(scaler.gameObject);      // ฟอนต์/ปุ่มตามมาตรฐาน
+                BreezEnter.Play(scaler.transform);              // แล้วค่อยๆ ปรากฏ
+                var view = scaler.GetComponentInChildren<MoodTrackingView>();
+                if (view != null) BreezEnter.Play(view.transform);
             }
             foreach (var sr in root.GetComponentsInChildren<SpriteRenderer>(true))
                 if (sr.sprite != null && sr.sprite.bounds.size.x >= 17.7f && sr.GetComponent<BreezWorldFit>() == null)
@@ -113,10 +119,13 @@ public class BreezScreenFit : MonoBehaviour
         }
     }
 
+    /// <summary>ภาพตกแต่ง/พื้นหลัง (ไม่ใช่ปุ่ม และไม่มีของข้างใน)</summary>
+    public static bool IsDeco(RectTransform rt) =>
+        rt.childCount == 0 && rt.GetComponent<Image>() != null && rt.GetComponent<Selectable>() == null;
+
     static Kind KindOf(RectTransform rt, Item it, bool top)
     {
-        bool deco = rt.childCount == 0 && rt.GetComponent<Image>() != null && rt.GetComponent<Selectable>() == null;
-        if (!deco) return Kind.Content;
+        if (!IsDeco(rt)) return Kind.Content;
         if (it.size.x >= Design.x - 130f) return it.size.y >= Design.y - 60f ? Kind.Cover : Kind.Strip;
         bool moves = top || it.floating != null || rt.GetComponent<FlowerResultIcon>() != null;
         return moves && Mathf.Abs(it.center.x) >= SideX ? Kind.Side : Kind.Content;

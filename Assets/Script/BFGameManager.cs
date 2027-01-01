@@ -184,7 +184,7 @@ public class BFGameManager : MonoBehaviour
         if (summaryScoreText != null) summaryScoreText.text = "คะแนนรวม " + currentScore;
         if (summaryObstacleText != null)
             summaryObstacleText.text = spawner != null ? $"เก็บดอกไม้ได้ {obstaclesPassed} ดอก" : $"หลบสิ่งกีดขวางได้ {obstaclesPassed} ชิ้น";
-        if (resultTimeText != null) resultTimeText.text = $"{minutes:00}:{seconds:00}<size=40%>  นาที</size>";
+        if (resultTimeText != null) resultTimeText.text = $"{minutes:00}:{seconds:00}<size=54%>  นาที</size>";
 
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         Time.timeScale = 0f;
@@ -208,7 +208,7 @@ public class BFGameManager : MonoBehaviour
             float k = Mathf.Clamp01(t / d);
             float e = 1f - Mathf.Pow(1f - k, 3f);
             if (resultScoreText != null) resultScoreText.text = Mathf.RoundToInt(currentScore * e).ToString();
-            if (resultObstacleText != null) resultObstacleText.text = $"{Mathf.RoundToInt(obstaclesPassed * e)}<size=40%>  {unit}</size>";
+            if (resultObstacleText != null) resultObstacleText.text = $"{Mathf.RoundToInt(obstaclesPassed * e)}<size=54%>  {unit}</size>";
             for (int i = 0; i < n && spawner != null && i < spawner.types.Length; i++)
                 if (resultFlowerCounts[i] != null) resultFlowerCounts[i].text = $"{Mathf.RoundToInt(CountOf(spawner.types[i].id) * e)}";
             if (k >= 1f) yield break;

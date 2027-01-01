@@ -172,7 +172,7 @@ public class GadgetSettingsScreen : MonoBehaviour
         string target = !string.IsNullOrEmpty(GadgetStatusUI.ReturnScene) && GadgetStatusUI.ReturnScene != SceneManager.GetActiveScene().name
             ? GadgetStatusUI.ReturnScene : backScene;
         GadgetStatusUI.ReturnScene = null;
-        SceneManager.LoadScene(target);
+        BreezTransition.Load(target);
     }
 
     public void Save()
