@@ -32,6 +32,8 @@ public static class BreezMobileTheme
         switch (rt.name)
         {
             case "HowToPlayPanel":
+                var dim = rt.GetComponent<Image>();      // พื้นหลังเข้มขึ้น => เห็นขอบการ์ดชัด (เดิมกลืนกับเมฆขาว)
+                if (dim != null) dim.color = BreezStyle.Dim;
                 Place(rt, "Card/StartButton", 0, -288, 340, BreezStyle.ButtonHeight);
                 Size(rt, "Card/StartButton/Label", 340, BreezStyle.ButtonHeight);
                 Primary(rt, "Card/StartButton");

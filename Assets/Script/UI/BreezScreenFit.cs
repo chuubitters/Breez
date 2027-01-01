@@ -53,7 +53,7 @@ public class BreezScreenFit : MonoBehaviour
             {
                 var c = scaler.GetComponent<Canvas>();
                 if (c == null || !c.isRootCanvas || c.renderMode == RenderMode.WorldSpace) continue;
-                if (scaler.GetComponent<BreezScreenFit>() != null) continue;
+                if (scaler.GetComponent<BreezScreenFit>() != null || scaler.GetComponent<BreezOverlay>() != null) continue;
                 scaler.gameObject.AddComponent<BreezScreenFit>();
                 BreezMobileTheme.Apply(scaler.gameObject);      // ฟอนต์/ปุ่มตามมาตรฐาน
                 BreezEnter.Play(scaler.transform);              // แล้วค่อยๆ ปรากฏ
